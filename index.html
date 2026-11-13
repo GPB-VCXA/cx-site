@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3a5f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Cx Site</title>
+<style>
+:root{--ink:#1c2733;--muted:#66737f;--line:#dde3ea;--bg:#f2f4f7;--navy:#1f3a5f;--navy2:#2c5282;--green:#1f7a4c;--amber:#b7791f;--red:#b83232;--yellow:#c9a227;--soft:#e8eef5}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,"Segoe UI",Roboto,Arial,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--navy);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;font-weight:600;font-size:18px}
+main{padding:12px 12px calc(84px + env(safe-area-inset-bottom))}
+nav#tabs{position:fixed;bottom:0;left:0;right:0;z-index:6;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav#tabs button{flex:1;border:0;background:none;padding:8px 0 10px;font:inherit;font-size:12px;color:var(--muted);display:flex;flex-direction:column;align-items:center;position:relative}
+nav#tabs button .ic{font-size:20px;line-height:24px}
+nav#tabs button.on{color:var(--navy);font-weight:700}
+.badge{position:absolute;top:4px;left:calc(50% + 8px);background:var(--red);color:#fff;font-style:normal;font-size:10px;border-radius:9px;padding:0 5px;line-height:16px}
+.badge.amber{background:var(--amber)}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-size:16px;margin:0 0 8px;color:var(--navy)}
+.card h3{font-size:13px;margin:14px 0 6px;color:var(--muted);text-transform:uppercase}
+.running{border:2px solid var(--green);background:#f3faf6}
+.upper{text-transform:uppercase;letter-spacing:.5px;color:var(--green);font-weight:700}
+.clock{font-size:56px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1;margin:4px 0 10px}
+.idle .clock{font-size:44px}
+select,input,textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);margin:4px 0 8px}
+textarea{resize:vertical}
+label{display:block;font-size:13px;color:var(--muted)}
+label.chk{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:15px}
+label.chk input{width:22px;height:22px;margin:0}
+.row2{display:flex;gap:8px}.row2>*{flex:1}
+button{font:inherit;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 14px;color:var(--ink)}
+button.primary{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600}
+button.big{width:100%;padding:16px;font-size:18px;margin:6px 0}
+button.stop{background:var(--red);border-color:var(--red);color:#fff;font-weight:700;padding:14px 26px;font-size:18px}
+button.ghost{border-color:transparent;color:var(--muted)}
+button.danger{color:var(--red);border-color:#e9bdbd}
+button.link{border:0;background:none;padding:4px 6px;color:var(--navy2);text-decoration:underline;font-size:13px}
+.btns{display:flex;gap:8px;align-items:center;margin-top:6px}.btns.top{margin:0 0 10px}
+.grow{flex:1}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.quick button{min-height:72px;border-radius:14px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;text-align:left;padding:10px 12px;border:1px solid var(--line);background:#fff}
+.quick button b{font-size:15px}.quick button span{font-size:12px;color:var(--muted)}
+.quick button.on{border:2px solid var(--green);background:#f3faf6}
+.quick button:active{background:var(--soft)}
+.caprow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.bar{height:12px;background:var(--soft);border-radius:6px;overflow:hidden;margin:6px 0}
+.fill{height:100%}.fill.green{background:var(--green)}.fill.yellow{background:var(--yellow)}.fill.amber{background:var(--amber)}.fill.red{background:var(--red)}
+.ent{display:flex;gap:10px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.ent:first-of-type{border-top:0}.ent span:first-child{color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ent em{color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:4px;background:var(--amber);display:inline-block;flex:none}
+.task{padding:10px 0;border-top:1px solid var(--line)}
+.task:first-of-type{border-top:0}
+.task label{display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-size:15px}
+.task input{width:22px;height:22px;flex:none;margin:1px 0 0}
+.task.done span{text-decoration:line-through;color:var(--muted)}
+.task.na span{color:var(--muted)}
+.tmeta{margin:4px 0 0 32px;font-size:12px;color:var(--muted);display:flex;align-items:center;flex-wrap:wrap;gap:2px}
+.tnote{margin:4px 0 0 32px;font-size:13px;background:#fafbfc;border-left:3px solid var(--line);padding:4px 8px;white-space:pre-wrap}
+.chip{background:var(--soft);color:var(--navy);border-radius:9px;padding:0 7px;font-size:11px;line-height:18px}
+.overdue{border-color:#ecbcbc}
+.warn{background:#fdf6e7;border:1px solid #f0d9a8;border-radius:8px;padding:8px}
+.muted{color:var(--muted)}.small{font-size:13px}.center{text-align:center}
+#sheet{position:fixed;inset:0;background:rgba(20,30,40,.45);z-index:10;display:none;align-items:flex-end}
+#sheet.on{display:flex}
+.sheet-card{background:#fff;width:100%;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+.sheet-card h2{margin:0 0 10px;color:var(--navy);font-size:18px}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;padding:12px 14px;border-radius:10px;opacity:0;transform:translateY(10px);transition:.2s;pointer-events:none;z-index:20}
+#toast.on{opacity:1;transform:none}
+</style>
+</head>
+<body>
+<header id="title">Cx Site</header>
+<main id="main"></main>
+<nav id="tabs"></nav>
+<div id="sheet" onclick="if(event.target===this)Site.closeSheet()"></div>
+<div id="toast"></div>
+<script>
+/* CxTimesheet core logic — no DOM. Shared by the app and the test harness. */
+const Cx = (() => {
+  'use strict';
+
+  // ---------- dates ----------
+  const pad = n => String(n).padStart(2, '0');
+  const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const parseYmd = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const addDays = (s, n) => { const d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); };
+  const dow = s => parseYmd(s).getDay(); // 0=Sun
+  const todayStr = () => ymd(new Date());
+  const monthOf = s => s.slice(0, 7);
+  const weekStart = s => { const w = dow(s); return addDays(s, w === 0 ? -6 : 1 - w); }; // Monday
+  const isoWeekKey = s => {
+    const d = parseYmd(s); d.setDate(d.getDate() + 3 - ((d.getDay() + 6) % 7));
+    const y = d.getFullYear(); const jan4 = new Date(y, 0, 4);
+    const wk = 1 + Math.round(((d - jan4) / 864e5 - 3 + ((jan4.getDay() + 6) % 7)) / 7);
+    return `${y}-W${pad(wk)}`;
+  };
+  const secOf = t => { const [h, m, s] = t.split(':').map(Number); return h * 3600 + m * 60 + (s || 0); };
+  const hhmm = sec => `${pad(Math.floor(sec / 3600) % 24)}:${pad(Math.floor(sec / 60) % 60)}`;
+  const daysInMonth = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m, 0).getDate(); };
+  const monthName = ym => { const [y, m] = ym.split('-').map(Number); return new Date(y, m - 1, 1).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }); };
+
+  // South African public holidays (Public Holidays Act: a Sunday holiday moves to Monday)
+  const easter = y => {
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4,
+      f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30,
+      i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+      mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+    return ymd(new Date(y, mo - 1, da));
+  };
+  const holCache = {};
+  const saHolidays = y => {
+    if (holCache[y]) return holCache[y];
+    const fixed = ['01-01', '03-21', '04-27', '05-01', '06-16', '08-09', '09-24', '12-16', '12-25', '12-26'].map(md => `${y}-${md}`);
+    const set = new Set();
+    fixed.forEach(s => { set.add(s); if (dow(s) === 0) set.add(addDays(s, 1)); });
+    const e = easter(y); set.add(addDays(e, -2)); set.add(addDays(e, 1));
+    return (holCache[y] = set);
+  };
+  const isHoliday = s => saHolidays(+s.slice(0, 4)).has(s);
+  const isWorkday = s => { const w = dow(s); return w !== 0 && w !== 6 && !isHoliday(s); };
+  const addBusinessDays = (s, n) => { let d = s; while (n > 0) { d = addDays(d, 1); if (isWorkday(d)) n--; } return d; };
+  const workdaysInMonth = ym => { const out = []; for (let i = 1; i <= daysInMonth(ym); i++) { const s = `${ym}-${pad(i)}`; if (isWorkday(s)) out.push(s); } return out; };
+  const lastWorkday = ym => { const w = workdaysInMonth(ym); return w[w.length - 1]; };
+
+  // ---------- money ----------
+  const fmtR = (v, dp = 0) => 'R ' + Number(v || 0).toLocaleString('en-ZA', { minimumFractionDigits: dp, maximumFractionDigits: dp }).replace(/,/g, ' ').replace(/ /g, ' ');
+  const fmtH = v => (Math.round((v || 0) * 100) / 100).toFixed(2);
+
+  // ---------- CSV from the PC logger ----------
+  function parseCsv(text) {
+    const rows = []; let row = [], f = '', q = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+      else if (c === '"') q = true;
+      else if (c === ',') { row.push(f); f = ''; }
+      else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
+      else if (c !== '\r') f += c;
+    }
+    if (f !== '' || row.length) { row.push(f); rows.push(row); }
+    return rows;
+  }
+  // Columns: Date,Start,End,Seconds,State,Process,Title
+  function parseLog(text) {
+    const rows = parseCsv(text.replace(/^﻿/, ''));
+    const out = [];
+    for (const r of rows) {
+      if (r.length < 5 || r[0] === 'Date' || !/^\d{4}-\d{2}-\d{2}$/.test(r[0])) continue;
+      const sec = Number(r[3]); if (!(sec > 0)) continue;
+      out.push({ date: r[0], start: secOf(r[1]), end: secOf(r[2]), sec, state: (r[4] || 'ACTIVE').toUpperCase(), proc: r[5] || '', title: r[6] || '' });
+    }
+    return out;
+  }
+
+  // ---------- classification ----------
+  const NEUTRAL = /^(explorer|lockapp|searchhost|searchapp|shellexperiencehost|startmenuexperiencehost|applicationframehost|textinputhost|systemsettings|taskmgr|snippingtool|screenclippinghost|rundll32|dwm|csrss|idle|)$/i;
+  const matchAny = (pattern, s) => {
+    if (!pattern) return false; s = (s || '').toLowerCase();
+    return pattern.split('|').map(p => p.trim().toLowerCase()).filter(Boolean).some(p => s.includes(p));
+  };
+  function classifySeg(seg, st) {
+    const neutral = NEUTRAL.test(seg.proc) || (!seg.title.trim() && seg.proc.toLowerCase() !== 'outlook');
+    let code = null;
+    if (!neutral) {
+      for (const r of st.rules) {
+        const hay = r.field === 'process' ? seg.proc : r.field === 'title' ? seg.title : seg.proc + ' ' + seg.title;
+        if (r.pattern && matchAny(r.pattern, hay)) { code = r.code; break; }
+      }
+      if (!code) code = 'UNC';
+      if (st.emailCoding === 'cor' && /^(outlook|olk)$/i.test(seg.proc)) code = 'COR';
+    }
+    let project = null;
+    for (const p of st.projects) if (p.keywords && matchAny(p.keywords, seg.title)) { project = p.id; break; }
+    return { code, project, neutral };
+  }
+
+  const APP_SUFFIX = /\s[-–—|]\s(Word|Excel|PowerPoint|Outlook|Microsoft Edge|Google Chrome|Mozilla Firefox|Adobe Acrobat.*|Bluebeam Revu.*|Revu|Notepad|Microsoft Teams|Teams|AutoCAD.*|Project|Personal|Work|Microsoft​ Edge|OneNote|Visio)$/i;
+  function cleanTitle(t) {
+    let s = (t || '').trim(), prev;
+    do { prev = s; s = s.replace(APP_SUFFIX, '').trim(); } while (s !== prev);
+    s = s.replace(/\s+and \d+ more pages?$/i, '').replace(/^\(\d+\)\s*/, '');
+    s = s.replace(/^(Email|Draft|Invite|Appointment|Outlook item): (.*?)(?: \| (?:from|to) .*?)?(?: \[[^\]]*\])?$/, '$1: $2');
+    return s || t || '';
+  }
+
+  /** Turn one day's segments into reviewable blocks. */
+  function buildBlocks(segs, st) {
+    const gap = (st.mergeGapMin ?? 3) * 60, minSec = (st.minBlockMin ?? 3) * 60;
+    segs = segs.slice().sort((a, b) => a.start - b.start);
+    // classify; neutral segments inherit neighbours; sticky project
+    const cls = segs.map(s => s.state === 'ACTIVE' ? classifySeg(s, st) : null);
+    let lastCode = null, lastProj = null;
+    cls.forEach((c, i) => {
+      if (!c) { if (segs[i].state === 'IDLE') lastProj = st.stickyProject ? lastProj : null; return; }
+      if (c.neutral) c.code = lastCode; else lastCode = c.code;
+      if (c.project) lastProj = c.project; else if (st.stickyProject) c.project = lastProj;
+    });
+    for (let i = cls.length - 1, next = null; i >= 0; i--) { const c = cls[i]; if (!c) continue; if (!c.code) c.code = next || 'UNC'; else next = c.code; }
+    let blocks = [];
+    segs.forEach((s, i) => {
+      const c = cls[i];
+      if (s.state !== 'ACTIVE') {
+        if (s.state === 'IDLE' && s.sec >= 60) blocks.push({ kind: 'away', start: s.start, end: s.end, sec: s.sec, code: '', project: null, docs: {} });
+        return;
+      }
+      const last = blocks[blocks.length - 1];
+      const title = cleanTitle(s.title);
+      if (last && last.kind === 'work' && last.code === c.code && last.project === (c.project || null) && s.start - last.end <= gap) {
+        last.end = Math.max(last.end, s.end); last.sec += s.sec;
+      } else blocks.push({ kind: 'work', start: s.start, end: s.end, sec: s.sec, code: c.code, project: c.project || null, docs: {}, procs: {} });
+      const b = blocks[blocks.length - 1];
+      if (title && !NEUTRAL.test(s.proc)) b.docs[title] = (b.docs[title] || 0) + s.sec;
+      b.procs[s.proc] = (b.procs[s.proc] || 0) + s.sec;
+    });
+    // absorb short work blocks into an adjacent work block, then re-merge
+    for (let pass = 0; pass < 6; pass++) {
+      let changed = false;
+      for (let i = 0; i < blocks.length; i++) {
+        const b = blocks[i];
+        if (b.kind !== 'work' || b.sec >= minSec) continue;
+        const p = blocks[i - 1], n = blocks[i + 1];
+        const tgt = (p && p.kind === 'work' && b.start - p.end <= gap) ? p : (n && n.kind === 'work' && n.start - b.end <= gap) ? n : null;
+        if (!tgt) continue;
+        tgt.start = Math.min(tgt.start, b.start); tgt.end = Math.max(tgt.end, b.end); tgt.sec += b.sec;
+        for (const k in b.docs) tgt.docs[k] = (tgt.docs[k] || 0) + b.docs[k];
+        for (const k in b.procs) tgt.procs[k] = (tgt.procs[k] || 0) + b.procs[k];
+        blocks.splice(i, 1); i--; changed = true;
+      }
+      const merged = [];
+      for (const b of blocks) {
+        const l = merged[merged.length - 1];
+        if (l && l.kind === 'work' && b.kind === 'work' && l.code === b.code && l.project === b.project && b.start - l.end <= gap) {
+          l.end = b.end; l.sec += b.sec;
+          for (const k in b.docs) l.docs[k] = (l.docs[k] || 0) + b.docs[k];
+          for (const k in b.procs) l.procs[k] = (l.procs[k] || 0) + b.procs[k];
+          changed = true;
+        } else merged.push(b);
+      }
+      blocks = merged;
+      if (!changed) break;
+    }
+    const codeMap = Object.fromEntries(st.codes.map(c => [c.code, c]));
+    return blocks.map((b, i) => {
+      const docs = Object.entries(b.docs).sort((a, z) => z[1] - a[1]);
+      const isWork = b.kind === 'work';
+      return {
+        idx: i, kind: b.kind, start: b.start, end: b.end, sec: b.sec,
+        code: b.code, project: b.project || (isWork ? (st.defaultProject || '') : ''),
+        description: isWork ? docs.slice(0, 3).map(d => d[0]).join('; ').slice(0, 240) : 'Away from PC',
+        docs, include: isWork, billable: isWork ? (codeMap[b.code]?.billable ?? true) : true,
+      };
+    });
+  }
+
+  // ---------- email ----------
+  // mail-YYYY-MM-DD.csv columns: Date,Time,Direction,Folder,Subject,From,To,Attachments
+  function parseMail(text) {
+    return parseCsv(text.replace(/^﻿/, '')).filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r[0])).map(r => ({
+      date: r[0], time: (r[1] || '').slice(0, 5), dir: (r[2] || '').toUpperCase(), folder: r[3] || '', subject: r[4] || '', from: r[5] || '', to: r[6] || '', att: Number(r[7]) || 0,
+    }));
+  }
+  const convKey = s => (s || '').replace(/^\s*((re|fw|fwd|aw|wg|antw|tr)\s*(\[\d+\])?\s*:\s*)+/i, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const emailSubjectOf = title => { const m = /^(Email|Draft): (.*?)(?: \| (?:from|to) .*?)?(?: \[[^\]]*\])?$/.exec(title || ''); return m ? m[2] : null; };
+  /** One day's email activity: conversations with PC time spent and messages in/out. */
+  function emailDay(segs, mail, st) {
+    const conv = {};
+    const get = subj => { const k = convKey(subj) || '(no subject)'; return conv[k] = conv[k] || { key: k, subject: subj.replace(/^\s*((re|fw|fwd)\s*:\s*)+/i, ''), sec: 0, drafts: 0, inbound: [], outbound: [], project: null }; };
+    (segs || []).forEach(sg => { if (sg.state !== 'ACTIVE') return; const sub = emailSubjectOf(sg.title); if (sub === null) return; const c = get(sub); c.sec += sg.sec; if (sg.title.startsWith('Draft:')) c.drafts += sg.sec; });
+    (mail || []).forEach(m => { const c = get(m.subject); (m.dir === 'OUT' ? c.outbound : c.inbound).push(m); });
+    Object.values(conv).forEach(c => { for (const p of st.projects) if (p.keywords && matchAny(p.keywords, c.subject)) { c.project = p.id; break; } });
+    return Object.values(conv).sort((a, b) => b.sec - a.sec || (b.inbound.length + b.outbound.length) - (a.inbound.length + a.outbound.length));
+  }
+  /** Match journal emails to planner tasks. Returns { taskKey: [{date,time,dir,subject,from,to,rule}] } */
+  function mailEvidence(mailRows, plan, items, st) {
+    const out = {}, add = (k, m, r) => { (out[k] = out[k] || []).push({ date: m.date, time: m.time, dir: m.dir, subject: m.subject, from: m.from, to: m.to, auto: !!r.autoClose }); };
+    for (const m of mailRows) {
+      for (const r of st.evidenceRules || []) {
+        if (r.dir && r.dir !== 'ANY' && r.dir !== m.dir) continue;
+        if (!matchAny(r.pattern, m.subject)) continue;
+        if (r.projectOnly && st.projects.find(p => p.id === st.primaryProject)?.keywords && !matchAny(st.projects.find(p => p.id === st.primaryProject).keywords, m.subject)) continue;
+        if (r.event) {                                  // event follow-ups: first matching mail on/after the event date
+          for (const ev of plan.events) if (ev.type === r.event && m.date >= ev.date) add(`EV-${ev.id}`, m, r);
+          continue;
+        }
+        const it = items.find(i => i.id === r.item); if (!it) continue;
+        const period = it.freq === 'daily' ? m.date : it.freq === 'weekly' ? isoWeekKey(m.date) : it.freq === 'monthly' ? monthOf(m.date) : it.freq === 'once' ? 'once' : m.date;
+        add(`${it.id}|${period}`, m, r);
+      }
+    }
+    return out;
+  }
+
+  // ---------- hours, rounding, cap ----------
+  const roundHours = (sec, inc) => {
+    const h = sec / 3600; if (!inc) return Math.round(h * 100) / 100;
+    const r = Math.round(h / inc) * inc; return Math.round((r === 0 && h > 0 ? inc : r) * 100) / 100;
+  };
+  const projectById = (st, id) => st.projects.find(p => p.id === id);
+  const entryBillable = (e, st) => e.billable !== false && (st.codes.find(c => c.code === e.code)?.billable ?? true);
+  const sortEntries = es => es.slice().sort((a, b) => (a.date + (a.start || '')).localeCompare(b.date + (b.start || '')));
+
+  /** Apply the monthly cap chronologically. Returns rows with billHrs / overHrs / amount. */
+  function applyCap(entries, st, projectId, ym) {
+    const p = projectById(st, projectId) || { rate: 0, cap: 0 };
+    const rate = Number(p.rate) || 0, cap = Number(p.cap) || 0;
+    const capHrs = rate > 0 && cap > 0 ? cap / rate : Infinity;
+    let cum = 0;
+    return sortEntries(entries.filter(e => e.project === projectId && monthOf(e.date) === ym)).map(e => {
+      const hrs = Number(e.hours) || 0, bill = entryBillable(e, st);
+      let billHrs = 0, overHrs = 0;
+      if (bill) { billHrs = Math.max(0, Math.min(hrs, capHrs - cum)); overHrs = Math.round((hrs - billHrs) * 100) / 100; billHrs = Math.round(billHrs * 100) / 100; cum += hrs; }
+      return { ...e, isBillable: bill, billHrs, overHrs, amount: Math.round(billHrs * rate * 100) / 100 };
+    });
+  }
+
+  function monthSummary(entries, st, projectId, ym, today = todayStr()) {
+    const p = projectById(st, projectId) || { rate: 0, cap: 0, name: '' };
+    const rate = Number(p.rate) || 0, cap = Number(p.cap) || 0;
+    const rows = applyCap(entries, st, projectId, ym);
+    const billableHrs = rows.reduce((a, r) => a + (r.isBillable ? Number(r.hours) || 0 : 0), 0);
+    const nonBillHrs = rows.reduce((a, r) => a + (!r.isBillable ? Number(r.hours) || 0 : 0), 0);
+    const amount = rows.reduce((a, r) => a + r.amount, 0);
+    const worked = billableHrs * rate;
+    const capHrs = rate > 0 ? cap / rate : 0;
+    const wd = workdaysInMonth(ym);
+    const elapsed = ym < monthOf(today) ? wd.length : ym > monthOf(today) ? 0 : wd.filter(d => d <= today).length;
+    const projected = elapsed > 0 ? worked / elapsed * wd.length : 0;
+    const byCode = {}, byDay = {};
+    rows.forEach(r => {
+      const k = r.code; byCode[k] = byCode[k] || { hours: 0, amount: 0 }; byCode[k].hours += Number(r.hours) || 0; byCode[k].amount += r.amount;
+      byDay[r.date] = byDay[r.date] || { hours: 0, bill: 0, amount: 0 }; byDay[r.date].hours += Number(r.hours) || 0; byDay[r.date].bill += r.billHrs; byDay[r.date].amount += r.amount;
+    });
+    const pct = cap > 0 ? worked / cap : 0;
+    return {
+      project: p, rate, cap, capHrs, rows, billableHrs, nonBillHrs, amount, worked, pct,
+      remainingR: Math.max(0, cap - worked), remainingHrs: Math.max(0, capHrs - billableHrs),
+      overHrs: rows.reduce((a, r) => a + r.overHrs, 0), workdays: wd.length, elapsed, projected,
+      projectedPct: cap > 0 ? projected / cap : 0, byCode, byDay,
+      thresholds: (st.alertLevels || [0.75, 0.9, 1]).filter(t => pct >= t),
+    };
+  }
+
+  // ---------- planner ----------
+  const PHASES = [
+    { id: 'SET', name: 'Project & ACxMS set-up' }, { id: 'L2', name: 'Level 2' }, { id: 'L3', name: 'Level 3' },
+    { id: 'L4', name: 'Level 4' }, { id: 'L5', name: 'Level 5 / IST' }, { id: 'TOV', name: 'Turnover to Ops' }, { id: 'CLO', name: 'Close-out' },
+  ];
+  const EVENT_TYPES = [
+    { id: 'L4STEP', name: 'L4 Cx step completed', item: 'L4-02', task: 'Confirm L4 documentation uploaded to the ACxMS', due: (d) => addBusinessDays(d, 2), rule: '2 business days' },
+    { id: 'L5STEP', name: 'L5 Cx step completed', item: 'L5-02', task: 'Confirm L5 documentation uploaded to the ACxMS', due: (d) => addBusinessDays(d, 2), rule: '2 business days' },
+    { id: 'IST', name: 'Successful IST (per test / system)', item: 'L5-03', task: 'Confirm IST report issued', due: (d) => addDays(d, 2), rule: '48 hours (or per CxPoR)' },
+    { id: 'ISTDONE', name: 'IST programme successfully completed', item: 'CLO-02', task: 'Confirm CxA Final Commissioning Report issued', due: (d) => addDays(d, 30), rule: 'no later than 30 days' },
+  ];
+  const itemActive = (it, phases) => {
+    if (!it.phase) return true;
+    if (it.phase === 'L2-5') return ['L2', 'L3', 'L4', 'L5'].some(p => phases[p]);
+    return !!phases[it.phase];
+  };
+  const DAYKEYS = { mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6, sun: 0 };
+
+  /** Generate tasks whose due date falls in [from, to]. */
+  function tasksForRange(plan, items, from, to, st) {
+    const out = [], startFloor = st.projectStart || from;
+    const days = []; for (let d = from; d <= to; d = addDays(d, 1)) if (d >= startFloor) days.push(d);
+    const st8 = k => plan.status[k] || null;
+    for (const it of items) {
+      if (!itemActive(it, plan.phases)) continue;
+      if (it.freq === 'daily') {
+        days.forEach(d => {
+          if (!isWorkday(d) && !(it.onsite && plan.siteDays[d])) return;
+          if (it.onsite && !plan.siteDays[d]) return;
+          const key = `${it.id}|${d}`; out.push({ key, item: it, due: d, period: d, label: it.text, status: st8(key) });
+        });
+      } else if (it.freq === 'weekly') {
+        const seen = new Set();
+        days.forEach(d => {
+          const wk = isoWeekKey(d); if (seen.has(wk)) return; seen.add(wk);
+          const target = DAYKEYS[st.meetingDays?.[it.day] || it.day || st.meetingDays?.report || 'fri'] ?? 5;
+          let due = addDays(weekStart(d), (target + 6) % 7);
+          if (due < from || due > to || due < startFloor) return;
+          const key = `${it.id}|${wk}`; out.push({ key, item: it, due, period: wk, label: it.text, status: st8(key) });
+        });
+      } else if (it.freq === 'monthly') {
+        const seen = new Set();
+        days.forEach(d => {
+          const ym = monthOf(d); if (seen.has(ym)) return; seen.add(ym);
+          const due = lastWorkday(ym); if (due < from || due > to) return;
+          const key = `${it.id}|${ym}`; out.push({ key, item: it, due, period: ym, label: it.text, status: st8(key) });
+        });
+      } else if (it.freq === 'once') {
+        const key = `${it.id}|once`;
+        const due = plan.phaseStart?.[it.phase] ? addDays(plan.phaseStart[it.phase], 14) : (st.projectStart ? addDays(st.projectStart, 14) : from);
+        if (due >= from && due <= to) out.push({ key, item: it, due, period: 'once', label: it.text, status: st8(key) });
+      }
+    }
+    for (const ev of plan.events) {
+      const t = EVENT_TYPES.find(x => x.id === ev.type); if (!t) continue;
+      const due = t.due(ev.date); if (due < from || due > to) continue;
+      const it = items.find(i => i.id === t.item) || { id: t.item, code: 'REV', section: 'Deadline' };
+      const key = `EV-${ev.id}`; out.push({ key, item: it, due, period: ev.date, label: `${t.task} — ${ev.label || t.name} (event ${ev.date}, due ${t.rule})`, status: st8(key), event: ev });
+    }
+    return out.sort((a, b) => a.due.localeCompare(b.due) || a.item.id.localeCompare(b.item.id));
+  }
+  const openOverdue = (plan, items, today, st) =>
+    tasksForRange(plan, items, addDays(today, -42), addDays(today, -1), st).filter(t => !t.status);
+
+  // ---------- XLSX writer (stored zip, inline strings) ----------
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = u8 => { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  function zip(files) {
+    const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+    for (const [name, content] of files) {
+      const nb = enc.encode(name), data = typeof content === 'string' ? enc.encode(content) : content, crc = crc32(data);
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true);
+      h.setUint32(22, data.length, true); h.setUint16(26, nb.length, true); h.setUint16(28, 0, true);
+      parts.push(new Uint8Array(h.buffer), nb, data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+      c.setUint16(10, 0, true); c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true);
+      c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nb.length, true);
+      c.setUint32(42, off, true);
+      central.push(new Uint8Array(c.buffer), nb);
+      off += 30 + nb.length + data.length;
+    }
+    const cdSize = central.reduce((a, b) => a + b.length, 0);
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+    e.setUint32(12, cdSize, true); e.setUint32(16, off, true);
+    const all = [...parts, ...central, new Uint8Array(e.buffer)];
+    const out = new Uint8Array(all.reduce((a, b) => a + b.length, 0)); let p = 0; all.forEach(a => { out.set(a, p); p += a.length; });
+    return out;
+  }
+  const xesc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+  const colL = n => { let s = ''; n++; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  // style ids
+  const S = { txt: 0, bold: 1, head: 2, date: 3, time: 4, num: 5, cur: 6, boldCur: 7, boldNum: 8, title: 9, wrap: 10, pct: 11, label: 12 };
+  const STYLES = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<numFmts count="4"><numFmt numFmtId="164" formatCode="dd/mm/yyyy"/><numFmt numFmtId="165" formatCode="hh:mm"/><numFmt numFmtId="166" formatCode="&quot;R&quot;\\ #,##0.00"/><numFmt numFmtId="167" formatCode="0.00"/></numFmts>
+<fonts count="4"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font><font><b/><sz val="14"/><name val="Arial"/></font></fonts>
+<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1F3A5F"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE8EEF5"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top style="thin"><color rgb="FF1F3A5F"/></top><bottom style="thin"><color rgb="FF1F3A5F"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="13">
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="2" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>
+<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left" vertical="top"/></xf>
+<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment horizontal="left" vertical="top"/></xf>
+<xf numFmtId="167" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="166" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyAlignment="1"><alignment vertical="top"/></xf>
+<xf numFmtId="166" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="167" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+<xf numFmtId="9" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>
+<xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>
+</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+  const excelDate = s => Math.round((parseYmd(s) - new Date(1899, 11, 30)) / 864e5);
+  /** rows: array of arrays of cells {v, s, f} | string | number | null */
+  function sheetXml(rows, widths, opts = {}) {
+    const cols = widths ? `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>` : '';
+    const freeze = opts.freezeRow ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${opts.freezeRow}" topLeftCell="A${opts.freezeRow + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` : '<sheetViews><sheetView workbookViewId="0"/></sheetViews>';
+    const body = rows.map((r, ri) => {
+      if (!r) return '';
+      const cells = r.map((c, ci) => {
+        if (c === null || c === undefined || c === '') return '';
+        if (typeof c !== 'object') c = { v: c };
+        const ref = colL(ci) + (ri + 1), s = c.s ? ` s="${c.s}"` : '';
+        if (c.f) return `<c r="${ref}"${s}><f>${xesc(c.f)}</f>${c.v !== undefined ? `<v>${c.v}</v>` : ''}</c>`;
+        if (typeof c.v === 'number') return `<c r="${ref}"${s}><v>${c.v}</v></c>`;
+        return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${xesc(c.v)}</t></is></c>`;
+      }).join('');
+      return `<row r="${ri + 1}">${cells}</row>`;
+    }).join('');
+    const af = opts.autoFilter ? `<autoFilter ref="${opts.autoFilter}"/>` : '';
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>${freeze}${cols}<sheetData>${body}</sheetData>${af}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+  }
+  function workbook(sheets) {
+    const files = [
+      ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+      ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${sheets.map((s, i) => `<sheet name="${xesc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`],
+      ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+      ['xl/styles.xml', STYLES],
+      ...sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s.rows, s.widths, s.opts)]),
+    ];
+    return zip(files);
+  }
+
+  /** Monthly timesheet workbook for one project. */
+  function timesheetWorkbook(entries, st, projectId, ym) {
+    const sum = monthSummary(entries, st, projectId, ym);
+    const p = sum.project, codeName = c => st.codes.find(x => x.code === c)?.name || c;
+    const DAYN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const bill = sum.rows.filter(r => r.isBillable), non = sum.rows.filter(r => !r.isBillable);
+    const H = 10; // header row (1-based)
+    const rows = [
+      [{ v: `Timesheet — ${p.name || projectId}`, s: S.title }], null,
+      [{ v: 'Consultant', s: S.bold }, st.consultant || ''],
+      [{ v: 'Role', s: S.bold }, st.role || ''],
+      [{ v: 'Client', s: S.bold }, p.client || ''],
+      [{ v: 'Period', s: S.bold }, monthName(ym)],
+      [{ v: 'Hourly rate', s: S.bold }, { v: sum.rate, s: S.cur }],
+      [{ v: 'Monthly cap', s: S.bold }, { v: sum.cap, s: S.cur }], null,
+      ['Date', 'Day', 'Start', 'End', 'Code', 'Activity', 'Description', 'Source', 'Hours', 'Billable hours', 'Over-cap hours', 'Amount'].map(v => ({ v, s: S.head })),
+    ];
+    bill.forEach((r, i) => {
+      const n = H + 1 + i;
+      rows.push([
+        { v: excelDate(r.date), s: S.date }, DAYN[dow(r.date)],
+        r.start ? { v: secOf(r.start + (r.start.length === 5 ? ':00' : '')) / 86400, s: S.time } : '',
+        r.end ? { v: secOf(r.end + (r.end.length === 5 ? ':00' : '')) / 86400, s: S.time } : '',
+        r.code, codeName(r.code), { v: r.description || '', s: S.wrap }, r.source === 'site' ? 'Site' : r.source === 'manual' ? 'Manual' : 'PC',
+        { v: Number(r.hours) || 0, s: S.num }, { v: r.billHrs, s: S.num }, { v: r.overHrs, s: S.num },
+        { f: `J${n}*$B$7`, v: r.amount, s: S.cur },
+      ]);
+    });
+    const first = H + 1, last = H + bill.length, tr = last + 1;
+    const tot = col => bill.length ? { f: `SUM(${col}${first}:${col}${last})`, s: col === 'L' ? S.boldCur : S.boldNum } : { v: 0, s: col === 'L' ? S.boldCur : S.boldNum };
+    rows.push([{ v: 'Total', s: S.label }, ...Array(7).fill({ v: ' ', s: S.label }), tot('I'), tot('J'), tot('K'), tot('L')]);
+    if (bill.length) { const t = rows[rows.length - 1]; t[8].v = Math.round(sum.billableHrs * 100) / 100; t[9].v = Math.round(bill.reduce((a, r) => a + r.billHrs, 0) * 100) / 100; t[10].v = Math.round(sum.overHrs * 100) / 100; t[11].v = Math.round(sum.amount * 100) / 100; }
+    rows.push(null, [{ v: 'Cap used', s: S.bold }, { f: sum.cap ? `L${tr}/B8` : '0', v: sum.cap ? Math.round(sum.amount / sum.cap * 1e4) / 1e4 : 0, s: S.pct }]);
+    if (sum.overHrs > 0) rows.push([{ v: 'Note', s: S.bold }, `${fmtH(sum.overHrs)} h worked beyond the monthly cap — recorded, not billed.`]);
+    rows.push(null, [{ v: 'Signed (consultant)', s: S.bold }, '', '', '', '', { v: 'Approved (client)', s: S.bold }], [{ v: 'Date', s: S.bold }, '', '', '', '', { v: 'Date', s: S.bold }]);
+
+    const codeRows = Object.entries(sum.byCode).filter(([c]) => entryBillable({ code: c }, st)).sort();
+    const days = Object.keys(sum.byDay).sort();
+    const sumRows = [
+      [{ v: `Summary — ${p.name || projectId} — ${monthName(ym)}`, s: S.title }], null,
+      ['Code', 'Activity', 'Hours', 'Amount'].map(v => ({ v, s: S.head })),
+      ...codeRows.map(([c, v]) => [c, codeName(c), { v: Math.round(v.hours * 100) / 100, s: S.num }, { v: Math.round(v.amount * 100) / 100, s: S.cur }]),
+      [{ v: 'Total', s: S.label }, { v: ' ', s: S.label }, codeRows.length ? { f: `SUM(C4:C${3 + codeRows.length})`, v: Math.round(codeRows.reduce((a, [, v]) => a + v.hours, 0) * 100) / 100, s: S.boldNum } : { v: 0, s: S.boldNum }, codeRows.length ? { f: `SUM(D4:D${3 + codeRows.length})`, v: Math.round(sum.amount * 100) / 100, s: S.boldCur } : { v: 0, s: S.boldCur }],
+      null,
+      ['Date', 'Day', 'Billable hours', 'Amount'].map(v => ({ v, s: S.head })),
+      ...days.map(d => [{ v: excelDate(d), s: S.date }, DAYN[dow(d)], { v: Math.round(sum.byDay[d].bill * 100) / 100, s: S.num }, { v: Math.round(sum.byDay[d].amount * 100) / 100, s: S.cur }]),
+    ];
+    const sheets = [
+      { name: 'Timesheet', rows, widths: [12, 14, 7, 7, 7, 34, 60, 8, 8, 10, 10, 14], opts: { freezeRow: H } },
+      { name: 'Summary', rows: sumRows, widths: [12, 34, 14, 16] },
+    ];
+    if (non.length) sheets.push({
+      name: 'Non-billable', widths: [11, 7, 7, 7, 30, 60, 8],
+      rows: [['Date', 'Start', 'End', 'Code', 'Activity', 'Description', 'Hours'].map(v => ({ v, s: S.head })),
+        ...non.map(r => [{ v: excelDate(r.date), s: S.date }, r.start || '', r.end || '', r.code, codeName(r.code), { v: r.description || '', s: S.wrap }, { v: Number(r.hours) || 0, s: S.num }])],
+    });
+    return { bytes: workbook(sheets), summary: sum };
+  }
+
+  return {
+    pad, ymd, parseYmd, addDays, dow, todayStr, monthOf, weekStart, isoWeekKey, secOf, hhmm, daysInMonth, monthName,
+    easter, saHolidays, isHoliday, isWorkday, addBusinessDays, workdaysInMonth, lastWorkday,
+    fmtR, fmtH, parseLog, parseMail, emailDay, emailSubjectOf, mailEvidence, convKey, classifySeg, cleanTitle, buildBlocks, roundHours, applyCap, monthSummary, entryBillable, sortEntries,
+    PHASES, EVENT_TYPES, itemActive, tasksForRange, openOverdue, timesheetWorkbook, workbook, crc32,
+  };
+})();
+if (typeof module !== 'undefined') module.exports = Cx;
+
+</script>
+<script>
+/* Default settings and the v-CxM Scope of Services register. */
+const CxDefaults = (() => {
+  const codes = [
+    { code: 'MGT', name: 'Cx management & CxA oversight', billable: true },
+    { code: 'MTG', name: 'Meetings (OAC, EMEA, GC/CxA Cx)', billable: true },
+    { code: 'RPT', name: 'Progress reporting & minutes', billable: true },
+    { code: 'REV', name: 'Review of Cx reports, scripts & MEP coordination', billable: true },
+    { code: 'ACX', name: 'ACxMS (Compass / Nexus) set-up & compliance', billable: true },
+    { code: 'ISS', name: 'Issues & defects tracking', billable: true },
+    { code: 'SCH', name: 'Cx schedule & script-development tracking', billable: true },
+    { code: 'SIT', name: 'Site inspections & critical-test attendance', billable: true },
+    { code: 'VEN', name: 'Vendor oversight & L2–L5 compliance tracking', billable: true },
+    { code: 'PRC', name: 'Procedures, standards & lessons learned', billable: true },
+    { code: 'TOV', name: 'Turnover to Ops & close-out', billable: true },
+    { code: 'COR', name: 'Correspondence (email, chat)', billable: true },
+    { code: 'RES', name: 'Technical research', billable: true },
+    { code: 'TRV', name: 'Travel', billable: true },
+    { code: 'ADM', name: 'Own admin — timesheets, invoicing (non-billable)', billable: false },
+    { code: 'UNC', name: 'Unclassified — needs review', billable: true },
+  ];
+  // First match wins. Patterns: text fragments separated by | (case-insensitive "contains").
+  const rules = [
+    { field: 'title', pattern: 'timesheet|invoice|cxtimesheet', code: 'ADM' },
+    { field: 'title', pattern: 'compass|nexus|acxms|acms', code: 'ACX' },
+    { field: 'title', pattern: 'lessons learned|lessons-learned|procedure|best practice|standard', code: 'PRC' },
+    { field: 'title', pattern: 'issue log|issues log|issue resolution|issues list|defect|snag|punch list', code: 'ISS' },
+    { field: 'title', pattern: 'o&m|o & m|turnover|handover|as-built|as built|redline|red line|breaker matrix|valve matrix|acceptance checklist|final commissioning report|final cx report|close-out|closeout', code: 'TOV' },
+    { field: 'title', pattern: 'schedule|programme|.mpp|.xer|script development|script tracker|look-ahead|lookahead', code: 'SCH' },
+    { field: 'title', pattern: 'daily cx report|daily commissioning report|weekly cx report|weekly commissioning report|ivc|pfc|fpt|ist report|test script|witness|inspection report|qaqc|qa/qc|mep coordination', code: 'REV' },
+    { field: 'title', pattern: 'oem compliance|vendor|performance review|kpi', code: 'VEN' },
+    { field: 'title', pattern: 'minutes|progress report|weekly report|monthly report|management report|dashboard', code: 'RPT' },
+    { field: 'process', pattern: 'ms-teams|teams|zoom|webex|cisco', code: 'MTG' },
+    { field: 'title', pattern: 'meeting', code: 'MTG' },
+    { field: 'process', pattern: 'outlook|olk|thunderbird', code: 'COR' },
+    { field: 'process', pattern: 'winproj|primavera', code: 'SCH' },
+    { field: 'process', pattern: 'acrord32|acrobat|revu|bluebeam|acad|dwgviewr|navisworks|trueview', code: 'REV' },
+    { field: 'process', pattern: 'chrome|msedge|firefox|brave|opera', code: 'RES' },
+    { field: 'process', pattern: 'winword|excel|powerpnt', code: 'RPT' },
+    { field: 'process', pattern: 'onenote|notepad', code: 'MGT' },
+  ];
+  const settings = {
+    consultant: '', role: 'v-CxM', acxmsName: 'Compass',
+    projects: [
+      { id: 'DC', name: 'Data Centre build — v-CxM', client: '', rate: 0, cap: 280000, keywords: '' },
+      { id: 'OTHER', name: 'Other work (not billed here)', client: '', rate: 0, cap: 0, keywords: '' },
+    ],
+    primaryProject: 'DC', defaultProject: '', stickyProject: true,
+    rounding: 0.1, mergeGapMin: 3, minBlockMin: 3, alertLevels: [0.75, 0.9, 1],
+    projectStart: '', meetingDays: { emea: 'wed', oac: 'tue', gcCx: 'thu', report: 'fri' },
+    emailCoding: 'subject',
+    // Emails in the journal whose subject matches a pattern are attached to the planner task as evidence.
+    // autoClose: a match ticks the task off (use for things you send yourself). Turnaround events use "event".
+    evidenceRules: [
+      { item: 'COM-08', dir: 'IN', pattern: 'weekly cx report|weekly commissioning report|weekly cx progress', autoClose: false },
+      { item: 'COM-09', dir: 'IN', pattern: 'gc weekly report|contractor weekly report|qa/qc report|qaqc report', autoClose: false },
+      { item: 'DUT-04', dir: 'IN', pattern: 'daily cx report|daily commissioning report|monthly cx report|monthly commissioning report', autoClose: false },
+      { item: 'L4-04', dir: 'IN', pattern: 'daily cx report|daily commissioning report', autoClose: false },
+      { item: 'COM-07', dir: 'OUT', pattern: 'progress report|weekly report', autoClose: true },
+      { item: 'ACC-03', dir: 'OUT', pattern: 'monthly report|monthly cx report', autoClose: true },
+      { item: 'DUT-13', dir: 'OUT', pattern: 'minutes', autoClose: false },
+      { item: 'DUT-07', dir: 'ANY', pattern: 'bug report|sla', autoClose: false },
+      { item: 'DUT-11', dir: 'ANY', pattern: 'lessons learned', autoClose: false },
+      { event: 'IST', dir: 'IN', pattern: 'ist report', autoClose: false },
+      { event: 'ISTDONE', dir: 'IN', pattern: 'final commissioning report|final cx report', autoClose: false },
+    ],
+    codes, rules,
+  };
+
+  // freq: daily | weekly | monthly | once | asreq | ongoing
+  // phase: null (always) | SET | L2 | L3 | L4 | L5 | L2-5 | TOV | CLO
+  // day (weekly): emea | oac | gcCx | report | mon..sun
+  const I = (id, section, text, freq, code, extra = {}) => ({ id, section, text, freq, code, phase: null, ...extra });
+  const scope = [];
+  return { settings, scope };
+})();
+if (typeof module !== 'undefined') module.exports = CxDefaults;
+
+</script>
+<script>
+/* Cx Site — Android companion (installable web app). Works offline; data stays on the phone until you send it. */
+const Site = (() => {
+  'use strict';
+  const KEY = 'cxSite.v1';
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const $ = s => document.querySelector(s);
+  const QUICK = [
+    { code: 'SIT', label: 'Site inspection' }, { code: 'SIT', label: 'Witness / critical test' },
+    { code: 'MTG', label: 'Site meeting' }, { code: 'MGT', label: 'CxA coordination' },
+    { code: 'ISS', label: 'Issues walk-down' }, { code: 'REV', label: 'Document review' },
+    { code: 'COR', label: 'Calls & email' }, { code: 'TRV', label: 'Travel' },
+  ];
+  function fresh() {
+    const d = clone(CxDefaults.settings);
+    return {
+      v: 1,
+      settings: { consultant: '', projects: d.projects, primaryProject: d.primaryProject, codes: d.codes, rounding: d.rounding, meetingDays: d.meetingDays,
+        projectStart: d.projectStart, acxmsName: d.acxmsName, alertLevels: d.alertLevels, gps: true, quick: QUICK },
+      scope: clone(CxDefaults.scope), plan: { phases: {}, phaseStart: {}, events: [], status: {}, siteDays: {} },
+      packAt: null, mtd: null, entries: [], running: null, phoneStatus: {}, phoneEvents: [], phoneSiteDays: {}, deleted: [], lastSent: null,
+    };
+  }
+  let S;
+  try { S = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch (e) { S = fresh(); }
+  { const f = fresh(); S = { ...f, ...S, settings: { ...f.settings, ...S.settings } }; }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { toast('Could not save: ' + e.message); } };
+  if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
+
+  const st = () => S.settings;
+  const today = () => Cx.todayStr();
+  const nowHM = (d = new Date()) => `${Cx.pad(d.getHours())}:${Cx.pad(d.getMinutes())}`;
+  const codeName = c => st().codes.find(x => x.code === c)?.name || c;
+  const codeBill = c => st().codes.find(x => x.code === c)?.billable ?? true;
+  const projName = id => st().projects.find(p => p.id === id)?.name || id || '—';
+  const codeOpts = sel => st().codes.map(c => `<option value="${esc(c.code)}"${c.code === sel ? ' selected' : ''}>${esc(c.code)} — ${esc(c.name)}</option>`).join('');
+  const projOpts = sel => st().projects.map(p => `<option value="${esc(p.id)}"${p.id === sel ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+  const fmtDay = s => Cx.parseYmd(s).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const fmtShort = s => Cx.parseYmd(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const dur = ms => { const m = Math.floor(ms / 60000); return `${Math.floor(m / 60)}:${Cx.pad(m % 60)}`; };
+  let view = 'now', timerHandle = null;
+
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 3500); }
+
+  // ---------- planner view (pack + phone changes) ----------
+  const planView = () => {
+    const status = { ...S.plan.status };
+    for (const [k, v] of Object.entries(S.phoneStatus)) { if (v.done || v.na || v.note) status[k] = v; else delete status[k]; }
+    return { ...S.plan, status, events: [...S.plan.events, ...S.phoneEvents.filter(e => !S.plan.events.some(x => x.id === e.id))], siteDays: { ...S.plan.siteDays, ...S.phoneSiteDays } };
+  };
+  const markSiteDay = d => { if (!S.phoneSiteDays[d]) { S.phoneSiteDays[d] = true; save(); } };
+
+  // ---------- timer ----------
+  function getLocation() {
+    return new Promise(res => {
+      if (!st().gps || !navigator.geolocation) return res(null);
+      navigator.geolocation.getCurrentPosition(p => res(`${p.coords.latitude.toFixed(5)}, ${p.coords.longitude.toFixed(5)} (±${Math.round(p.coords.accuracy)} m)`), () => res(null), { enableHighAccuracy: true, timeout: 12000, maximumAge: 120000 });
+    });
+  }
+  async function start(qi) {
+    const q = st().quick[qi]; if (!q) return;
+    if (S.running) stop(true);
+    S.running = { id: 'site-' + uid(), startMs: Date.now(), code: q.code, label: q.label, project: st().primaryProject, description: q.label, loc: null };
+    markSiteDay(today()); save(); render();
+    if (navigator.vibrate) navigator.vibrate(40);
+    const loc = await getLocation();
+    if (loc && S.running) { S.running.loc = loc; save(); render(); }
+  }
+  function stop(silent) {
+    const r = S.running; if (!r) return;
+    const endMs = Date.now();
+    // split at midnight if needed
+    let s = new Date(r.startMs);
+    while (s.getTime() < endMs) {
+      const dayEnd = new Date(s.getFullYear(), s.getMonth(), s.getDate() + 1).getTime();
+      const segEnd = Math.min(endMs, dayEnd - 1000);
+      const sec = Math.round((segEnd - s.getTime()) / 1000);
+      if (sec >= 60) S.entries.push({
+        id: r.id + (s.getTime() === r.startMs ? '' : '-' + Cx.ymd(s)), date: Cx.ymd(s), start: nowHM(s), end: nowHM(new Date(segEnd)),
+        hours: Cx.roundHours(sec, st().rounding), project: r.project, code: r.code, description: r.description || r.label,
+        source: 'site', billable: codeBill(r.code), location: r.loc || '', updated: Date.now(),
+      });
+      s = new Date(dayEnd);
+    }
+    S.running = null; save();
+    if (!silent) { if (navigator.vibrate) navigator.vibrate([30, 60, 30]); toast('Saved to today\'s log.'); }
+    render();
+  }
+  function runSet(k, v) { if (!S.running) return; S.running[k] = v; if (k === 'code') S.running.label = codeName(v); save(); }
+  function runStartEdit() {
+    const r = S.running; if (!r) return;
+    const v = prompt('Correct the start time (HH:MM, today):', nowHM(new Date(r.startMs))); if (!v) return;
+    const m = v.match(/^(\d{1,2}):(\d{2})$/); if (!m) return toast('Use HH:MM');
+    const d = new Date(r.startMs); d.setHours(+m[1], +m[2], 0, 0);
+    if (d.getTime() > Date.now()) return toast('Start can\'t be in the future.');
+    r.startMs = d.getTime(); save(); render();
+  }
+  function discard() { if (S.running && confirm('Discard the running timer without saving?')) { S.running = null; save(); render(); } }
+
+  // ---------- entries ----------
+  function entEdit(id) {
+    const e = S.entries.find(x => x.id === id); if (!e) return;
+    $('#sheet').innerHTML = `<div class="sheet-card">
+      <h2>Edit entry</h2>
+      <label>Date <input id="e_date" type="date" value="${esc(e.date)}"></label>
+      <div class="row2"><label>Start <input id="e_start" type="time" value="${esc(e.start)}"></label><label>End <input id="e_end" type="time" value="${esc(e.end)}"></label></div>
+      <label>Hours <input id="e_hours" type="number" step="0.05" min="0" inputmode="decimal" value="${e.hours}"></label>
+      <label>Activity <select id="e_code">${codeOpts(e.code)}</select></label>
+      <label>Project <select id="e_proj">${projOpts(e.project)}</select></label>
+      <label>Description <textarea id="e_desc" rows="3">${esc(e.description)}</textarea></label>
+      <label class="chk"><input id="e_bill" type="checkbox" ${e.billable !== false ? 'checked' : ''}> Billable</label>
+      ${e.location ? `<p class="muted small">📍 ${esc(e.location)}</p>` : ''}
+      <div class="btns"><button class="danger" onclick="Site.entDel('${e.id}')">Delete</button><span class="grow"></span><button onclick="Site.closeSheet()">Cancel</button><button class="primary" onclick="Site.entSave('${e.id}')">Save</button></div>
+    </div>`;
+    $('#sheet').classList.add('on');
+    const recalc = () => { const s = $('#e_start').value, en = $('#e_end').value; if (s && en) $('#e_hours').value = Cx.roundHours(Math.max(0, Cx.secOf(en + ':00') - Cx.secOf(s + ':00')), st().rounding); };
+    $('#e_start').onchange = recalc; $('#e_end').onchange = recalc;
+  }
+  function entSave(id) {
+    let e = S.entries.find(x => x.id === id);
+    if (!e) { e = { id, source: 'site' }; S.entries.push(e); }
+    Object.assign(e, { date: $('#e_date').value, start: $('#e_start').value, end: $('#e_end').value, hours: Number($('#e_hours').value) || 0,
+      code: $('#e_code').value, project: $('#e_proj').value, description: $('#e_desc').value, billable: $('#e_bill').checked, updated: Date.now() });
+    delete e.draft;
+    if (e.date) markSiteDay(e.date);
+    save(); closeSheet(); render(); toast('Saved.');
+  }
+  function entDel(id) {
+    if (!confirm('Delete this entry?')) return;
+    const e = S.entries.find(x => x.id === id);
+    S.entries = S.entries.filter(x => x.id !== id);
+    if (e?.sentAt) S.deleted.push({ id, at: Date.now() });   // tell the PC to remove it
+    save(); closeSheet(); render();
+  }
+  function entAdd() {
+    const id = 'site-' + uid(), d = today();
+    S.entries.push({ id, date: d, start: '', end: nowHM(), hours: 1, code: 'SIT', project: st().primaryProject, description: '', source: 'site', billable: true, updated: Date.now(), draft: true });
+    entEdit(id);
+  }
+  function closeSheet() {
+    $('#sheet').classList.remove('on');
+    const before = S.entries.length; S.entries = S.entries.filter(e => !e.draft); if (before !== S.entries.length) { save(); render(); }
+  }
+
+  // ---------- tasks ----------
+  function setTask(key, val) { S.phoneStatus[key] = { ...(S.phoneStatus[key] || {}), ...val, at: new Date().toISOString() }; save(); render(); }
+  function taskNote(key) {
+    const cur = planView().status[key]?.note || '';
+    const n = prompt('Note / evidence (what you saw, who you spoke to, refs):', cur); if (n === null) return;
+    S.phoneStatus[key] = { ...(planView().status[key] || {}), ...(S.phoneStatus[key] || {}), note: n, at: new Date().toISOString() }; save(); render();
+  }
+  function taskRow(t, showDate) {
+    const s = t.status, done = s?.done, na = s?.na;
+    const label = t.label.replace(/ACxMS/g, st().acxmsName || 'ACxMS');
+    return `<div class="task ${done ? 'done' : ''} ${na ? 'na' : ''}">
+      <label><input type="checkbox" ${done ? 'checked' : ''} onchange="Site.setTask('${esc(t.key)}', this.checked ? {done:true,na:false} : {done:false,na:false})"><span>${esc(label)}</span></label>
+      <div class="tmeta">${showDate ? `<b>${esc(fmtShort(t.due))}</b> · ` : ''}<span class="chip">${esc(t.item.id)}</span>
+        <button class="link" onclick="Site.taskNote('${esc(t.key)}')">${s?.note ? 'Note ✎' : 'Note'}</button>
+        ${!done ? `<button class="link" onclick="Site.setTask('${esc(t.key)}', ${na ? '{na:false}' : '{na:true}'})">${na ? 'Undo N/A' : 'N/A'}</button>` : ''}</div>
+      ${s?.note ? `<div class="tnote">${esc(s.note)}</div>` : ''}
+    </div>`;
+  }
+  function addEvent() {
+    const type = $('#evType').value, label = $('#evLabel').value.trim(), date = $('#evDate').value;
+    if (!date) return;
+    S.phoneEvents.push({ id: 'ph-' + uid(), type, label, date }); save(); toast('Event logged — follow-up added to the plan.'); render();
+  }
+
+  // ---------- send / import ----------
+  const unsent = () => S.entries.filter(e => !e.sentAt || (e.updated || 0) > e.sentAt);
+  const pendingTicks = () => Object.entries(S.phoneStatus).filter(([, v]) => !v.sentAt || v.at > v.sentAt);
+  async function sendToPc() {
+    if (S.running && !confirm('A timer is still running. Send without it? (It will go next time.)')) return;
+    const now = Date.now(), since = Cx.addDays(today(), -60);
+    const out = {
+      schema: 'cx-timesheet/1', device: 'android', exported: new Date(now).toISOString(), consultant: st().consultant,
+      entries: S.entries.filter(e => e.date >= since).map(({ sentAt, updated, draft, ...e }) => e),
+      deleted: S.deleted.map(d => d.id),
+      siteDays: Object.keys(S.phoneSiteDays),
+      planStatus: Object.fromEntries(Object.entries(S.phoneStatus).map(([k, v]) => [k, { done: !!v.done, na: !!v.na, note: v.note || '', at: v.at, source: 'site' }])),
+      events: S.phoneEvents,
+    };
+    const name = `CxSite-${today()}-${nowHM().replace(':', '')}.json`;
+    const blob = new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' });
+    const file = new File([blob], name, { type: 'application/json' });
+    let sent = false;
+    try {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name, text: 'Cx site time for the PC timesheet' }); sent = true; }
+    } catch (e) { if (e.name === 'AbortError') return; }
+    if (!sent) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 500); sent = true; }
+    S.entries.forEach(e => e.sentAt = now); Object.values(S.phoneStatus).forEach(v => v.sentAt = v.at); S.lastSent = now; save(); render();
+    toast('Sent. On the PC: Timesheet entries → Import.');
+  }
+  function importPack() {
+    const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json';
+    i.onchange = async () => {
+      try {
+        const o = JSON.parse(await i.files[0].text());
+        if (o.schema === 'cx-site-backup/1') { if (confirm('Restore this phone backup? It replaces everything on this phone.')) { S = { ...fresh(), ...o.data }; save(); render(); toast('Restored.'); } return; }
+        if (o.schema !== 'cx-phone-pack/1') return alert('This is not a "Send to phone" file from the PC Timesheet & Planner.');
+        S.settings = { ...st(), ...o.settings, gps: st().gps, quick: st().quick };
+        S.scope = o.scope; S.plan = o.plan; S.mtd = o.monthToDate || null; S.packAt = Date.parse(o.exported) || Date.now();
+        // phone ticks / events now reflected on the PC are dropped from the phone's pending list
+        const exp = Date.parse(o.exported) || 0;
+        for (const [k, v] of Object.entries(S.phoneStatus)) if (v.sentAt && Date.parse(v.sentAt) <= exp && v.at === v.sentAt) delete S.phoneStatus[k];
+        S.phoneEvents = S.phoneEvents.filter(e => !S.plan.events.some(x => x.id === e.id));
+        for (const d of Object.keys(S.phoneSiteDays)) if (S.plan.siteDays[d]) delete S.phoneSiteDays[d];
+        S.deleted = S.deleted.filter(d => d.at > S.packAt);
+        save(); render(); toast('Plan updated from the PC.');
+      } catch (e) { alert('Could not read the file: ' + e.message); }
+    };
+    i.click();
+  }
+  function backup() {
+    const blob = new Blob([JSON.stringify({ schema: 'cx-site-backup/1', saved: new Date().toISOString(), data: S })], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `CxSite-backup-${today()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 500);
+  }
+  function setSetting(k, v) { st()[k] = v; save(); render(); }
+  function quickSet(i, k, v) { st().quick[i][k] = v; save(); }
+
+  // ---------- views ----------
+  function capSnippet() {
+    const m = S.mtd; if (!m || !m.cap || Cx.monthOf(today()) !== m.month) return '';
+    const rate = m.rate || 0;
+    const extra = S.entries.filter(e => (e.updated || 0) > (S.packAt || 0) && e.project === m.project && Cx.monthOf(e.date) === m.month && e.billable !== false && codeBill(e.code)).reduce((a, e) => a + (Number(e.hours) || 0), 0);
+    const worked = m.worked + extra * rate, pct = worked / m.cap, lv = st().alertLevels || [0.75, 0.9, 1];
+    const cls = pct >= 1 ? 'red' : pct >= lv[1] ? 'amber' : pct >= lv[0] ? 'yellow' : 'green';
+    return `<div class="card cap"><div class="caprow"><b>${Cx.fmtR(worked)}</b><span class="muted">of ${Cx.fmtR(m.cap)} · ${Math.round(pct * 100)}%</span></div>
+      <div class="bar"><div class="fill ${cls}" style="width:${Math.min(100, pct * 100)}%"></div></div>
+      <div class="muted small">${esc(Cx.monthName(m.month))} cap · PC figure as at ${esc(new Date(S.packAt).toLocaleDateString('en-GB'))} plus site time logged since${rate ? ` · ${Cx.fmtH(Math.max(0, (m.cap - worked) / rate))} h left` : ''}</div></div>`;
+  }
+  function vNow() {
+    const r = S.running, d = today();
+    const todays = S.entries.filter(e => e.date === d), tot = todays.reduce((a, e) => a + (Number(e.hours) || 0), 0) + (r ? (Date.now() - r.startMs) / 3.6e6 : 0);
+    return `
+    ${r ? `<div class="card running">
+      <div class="small upper">Running · since ${esc(nowHM(new Date(r.startMs)))} <button class="link" onclick="Site.runStartEdit()">change</button></div>
+      <div id="clock" class="clock">${dur(Date.now() - r.startMs)}</div>
+      <select onchange="Site.runSet('code', this.value)">${codeOpts(r.code)}</select>
+      <select onchange="Site.runSet('project', this.value)">${projOpts(r.project)}</select>
+      <textarea rows="2" placeholder="What / where (e.g. L3 witness CRAH 1-4, Hall A)" onchange="Site.runSet('description', this.value)">${esc(r.description)}</textarea>
+      <div class="muted small">${r.loc ? '📍 ' + esc(r.loc) : st().gps ? '📍 getting location…' : ''}</div>
+      <div class="btns"><button class="ghost" onclick="Site.discard()">Discard</button><span class="grow"></span><button class="stop" onclick="Site.stop()">■ Stop</button></div>
+    </div>` : `<div class="card idle"><div class="clock muted">0:00</div><div class="muted">Tap an activity to start the clock. Tapping another one switches.</div></div>`}
+    <div class="quick">${st().quick.map((q, i) => `<button class="${r && r.label === q.label ? 'on' : ''}" onclick="Site.start(${i})"><b>${esc(q.label)}</b><span>${esc(q.code)}</span></button>`).join('')}</div>
+    <div class="card"><div class="caprow"><b>Today ${Cx.fmtH(tot)} h</b><button class="link" onclick="Site.go('log')">View log</button></div>
+      ${todays.slice(-4).reverse().map(e => `<div class="ent" onclick="Site.entEdit('${e.id}')"><span>${esc(e.start)}–${esc(e.end)}</span><span class="grow">${esc(e.code)} · ${esc(e.description)}</span><b>${Cx.fmtH(e.hours)}</b></div>`).join('') || '<div class="muted small">Nothing logged yet today.</div>'}
+    </div>
+    ${capSnippet()}`;
+  }
+  function vToday() {
+    const d = today(), P = planView();
+    const siteFirst = t => (t.item.onsite || ['SIT', 'MTG'].includes(t.item.code) || t.item.freq === 'daily') ? 0 : 1;
+    const due = Cx.tasksForRange(P, S.scope, d, d, st()).sort((a, b) => siteFirst(a) - siteFirst(b)), od = Cx.openOverdue(P, S.scope, d, st());
+    const soon = Cx.tasksForRange(P, S.scope, Cx.addDays(d, 1), Cx.addDays(d, 7), st()).filter(t => t.event && !t.status);
+    const onsite = !!P.siteDays[d];
+    return `
+    <div class="card"><div class="caprow"><b>${esc(fmtDay(d))}</b>
+      <label class="chk"><input type="checkbox" ${onsite ? 'checked' : ''} onchange="Site.siteDay(this.checked)"> On site</label></div>
+      ${!S.packAt ? `<p class="small warn">No plan from the PC yet, so there are no tasks to show. On the PC use <b>Planner → Send to phone</b>, then import it under <b>Send</b>.</p>` : `<p class="muted small">Plan from PC: ${esc(new Date(S.packAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }))}</p>`}
+    </div>
+    ${capSnippet()}
+    <div class="card"><h2>Due today</h2>${due.length ? due.map(t => taskRow(t)).join('') : '<p class="muted small">Nothing scheduled.</p>'}</div>
+    ${od.length ? `<div class="card overdue"><h2>Overdue (${od.length})</h2>${od.slice(0, 15).map(t => taskRow(t, true)).join('')}${od.length > 15 ? `<p class="muted small">+${od.length - 15} more on the PC.</p>` : ''}</div>` : ''}
+    ${soon.length ? `<div class="card"><h2>Deadlines this week</h2>${soon.map(t => taskRow(t, true)).join('')}</div>` : ''}
+    <div class="card"><h2>Log a deadline event</h2>
+      <select id="evType">${Cx.EVENT_TYPES.map(t => `<option value="${t.id}">${esc(t.name)} (${esc(t.rule)})</option>`).join('')}</select>
+      <input id="evLabel" placeholder="System / test, e.g. UPS-A L5 IST">
+      <input id="evDate" type="date" value="${d}">
+      <div class="btns"><span class="grow"></span><button class="primary" onclick="Site.addEvent()">Log event</button></div>
+      ${S.phoneEvents.length ? `<p class="muted small">Logged on this phone: ${S.phoneEvents.map(e => esc((Cx.EVENT_TYPES.find(t => t.id === e.type)?.name || e.type) + ' — ' + e.label + ' (' + e.date + ')')).join('; ')}</p>` : ''}
+    </div>`;
+  }
+  function vLog() {
+    const days = [...new Set(S.entries.map(e => e.date))].sort().reverse().slice(0, 21);
+    return `<div class="btns top"><span class="grow"></span><button class="primary" onclick="Site.entAdd()">+ Add entry</button></div>
+    ${days.map(d => { const es = S.entries.filter(e => e.date === d).sort((a, b) => (a.start || '').localeCompare(b.start || '')); const t = es.reduce((a, e) => a + (Number(e.hours) || 0), 0);
+      return `<div class="card"><div class="caprow"><b>${esc(fmtShort(d))}</b><span>${Cx.fmtH(t)} h</span></div>
+        ${es.map(e => `<div class="ent" onclick="Site.entEdit('${e.id}')"><span>${esc(e.start || '—')}–${esc(e.end || '')}</span><span class="grow">${esc(e.code)} · ${esc(e.description || codeName(e.code))}${e.project !== st().primaryProject ? ` <em>(${esc(projName(e.project))})</em>` : ''}</span><b>${Cx.fmtH(e.hours)}</b>${!e.sentAt || (e.updated || 0) > e.sentAt ? '<i class="dot" title="not sent yet"></i>' : ''}</div>`).join('')}</div>`; }).join('') || '<div class="card muted">No site time logged yet.</div>'}`;
+  }
+  function vSend() {
+    const u = unsent(), uh = u.reduce((a, e) => a + (Number(e.hours) || 0), 0), pt = pendingTicks();
+    return `
+    <div class="card"><h2>Send site time to the PC</h2>
+      <p>${u.length} new/changed entr${u.length === 1 ? 'y' : 'ies'} (${Cx.fmtH(uh)} h) · ${pt.length} planner tick(s) · ${S.phoneEvents.length} event(s)${S.deleted.length ? ` · ${S.deleted.length} deletion(s)` : ''}</p>
+      <button class="primary big" onclick="Site.sendToPc()">Send to PC</button>
+      <p class="muted small">Shares a file: pick Outlook (email it to yourself) or OneDrive. On the PC open <b>Timesheet entries → Import</b> and pick the file. Sending the same entries twice is safe — they update, not duplicate. ${S.lastSent ? 'Last sent ' + esc(new Date(S.lastSent).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })) + '.' : ''}</p>
+    </div>
+    <div class="card"><h2>Get the plan from the PC</h2>
+      <p class="small">On the PC: <b>Planner → Send to phone</b>. Email or OneDrive the file to this phone, then:</p>
+      <button onclick="Site.importPack()">Import plan file…</button>
+      <p class="muted small">Brings across projects, rates and cap position, activity codes, the scope register, phases, deadline events and what's already ticked off.</p>
+    </div>
+    <div class="card"><h2>Settings</h2>
+      <label>Your name <input value="${esc(st().consultant)}" onchange="Site.setSetting('consultant', this.value)"></label>
+      <label>Default project <select onchange="Site.setSetting('primaryProject', this.value)">${projOpts(st().primaryProject)}</select></label>
+      <label>Round each entry to <select onchange="Site.setSetting('rounding', +this.value)">${[['0', 'No rounding'], ['0.1', '0.1 h (6 min)'], ['0.25', '0.25 h (15 min)'], ['0.5', '0.5 h']].map(([v, l]) => `<option value="${v}"${String(st().rounding) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="chk"><input type="checkbox" ${st().gps ? 'checked' : ''} onchange="Site.setSetting('gps', this.checked)"> Stamp GPS location when a timer starts</label>
+      <h3>Activity buttons</h3>
+      ${st().quick.map((q, i) => `<div class="row2"><input value="${esc(q.label)}" onchange="Site.quickSet(${i}, 'label', this.value)"><select onchange="Site.quickSet(${i}, 'code', this.value)">${codeOpts(q.code)}</select></div>`).join('')}
+      <div class="btns"><button onclick="Site.backup()">Back up phone data</button><span class="grow"></span></div>
+    </div>
+    <p class="muted small center">Cx Site · data stays on this phone until you send it.</p>`;
+  }
+  function siteDay(on) { const d = today(); if (on) S.phoneSiteDays[d] = true; else { delete S.phoneSiteDays[d]; if (S.plan.siteDays[d]) toast('Marked on site by the PC plan.'); } save(); render(); }
+
+  const TABS = [['now', 'Timer', '⏱'], ['today', 'Today', '✓'], ['log', 'Log', '☰'], ['send', 'Send', '⇄']];
+  function go(v) { view = v; render(); window.scrollTo(0, 0); }
+  function render() {
+    const P = planView(), d = today();
+    const open = Cx.tasksForRange(P, S.scope, d, d, st()).filter(t => !t.status).length + Cx.openOverdue(P, S.scope, d, st()).length;
+    $('#tabs').innerHTML = TABS.map(([k, l, i]) => `<button class="${view === k ? 'on' : ''}" onclick="Site.go('${k}')"><span class="ic">${i}</span>${l}${k === 'today' && open ? `<i class="badge">${open}</i>` : ''}${k === 'send' && unsent().length ? `<i class="badge amber">${unsent().length}</i>` : ''}</button>`).join('');
+    $('#title').textContent = { now: S.running ? 'On the clock' : 'Cx Site', today: 'Today\'s plan', log: 'Site log', send: 'Send & settings' }[view];
+    $('#main').innerHTML = { now: vNow, today: vToday, log: vLog, send: vSend }[view]();
+    clearInterval(timerHandle);
+    if (S.running && view === 'now') timerHandle = setInterval(() => { const c = $('#clock'); if (c && S.running) c.textContent = dur(Date.now() - S.running.startMs); }, 15000);
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+  document.addEventListener('DOMContentLoaded', () => {
+    render();
+    if (S.running && Date.now() - S.running.startMs > 12 * 3.6e6) setTimeout(() => alert('A timer has been running for more than 12 hours. If you forgot to stop it, tap "change" to fix the start time, or stop it and edit the entry in the Log.'), 300);
+    if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+  return { go, start, stop, runSet, runStartEdit, discard, entEdit, entSave, entDel, entAdd, closeSheet, setTask, taskNote, addEvent, sendToPc, importPack, backup, setSetting, quickSet, siteDay, _state: () => S };
+})();
+
+</script>
+</body>
+</html>
