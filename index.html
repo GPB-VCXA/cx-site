@@ -410,9 +410,12 @@ const Cx = (() => {
     const days = []; for (let d = from; d <= to; d = addDays(d, 1)) if (d >= startFloor) days.push(d);
     const st8 = k => plan.status[k] || null;
     for (const it of items) {
-      if (!itemActive(it, plan.phases)) continue;
+      if (!itemActive(it, plan.phases) || it.paused) continue;
+      // An item switched on later starts from that date: no backlog before it.
+      const floor = it.startFrom && it.startFrom > startFloor ? it.startFrom : startFloor;
       if (it.freq === 'daily') {
         days.forEach(d => {
+          if (d < floor) return;
           if (!isWorkday(d) && !(it.onsite && plan.siteDays[d])) return;
           if (it.onsite && !plan.siteDays[d]) return;
           const key = `${it.id}|${d}`; out.push({ key, item: it, due: d, period: d, label: it.text, status: st8(key) });
@@ -423,19 +426,20 @@ const Cx = (() => {
           const wk = isoWeekKey(d); if (seen.has(wk)) return; seen.add(wk);
           const target = DAYKEYS[st.meetingDays?.[it.day] || it.day || st.meetingDays?.report || 'fri'] ?? 5;
           let due = addDays(weekStart(d), (target + 6) % 7);
-          if (due < from || due > to || due < startFloor) return;
+          if (due < from || due > to || due < floor) return;
           const key = `${it.id}|${wk}`; out.push({ key, item: it, due, period: wk, label: it.text, status: st8(key) });
         });
       } else if (it.freq === 'monthly') {
         const seen = new Set();
         days.forEach(d => {
           const ym = monthOf(d); if (seen.has(ym)) return; seen.add(ym);
-          const due = lastWorkday(ym); if (due < from || due > to) return;
+          const due = lastWorkday(ym); if (due < from || due > to || due < floor) return;
           const key = `${it.id}|${ym}`; out.push({ key, item: it, due, period: ym, label: it.text, status: st8(key) });
         });
       } else if (it.freq === 'once') {
         const key = `${it.id}|once`;
-        const due = plan.phaseStart?.[it.phase] ? addDays(plan.phaseStart[it.phase], 14) : (st.projectStart ? addDays(st.projectStart, 14) : from);
+        const base = [plan.phaseStart?.[it.phase], it.startFrom, st.projectStart].filter(Boolean).sort().pop();
+        const due = base ? addDays(base, 14) : from;
         if (due >= from && due <= to) out.push({ key, item: it, due, period: 'once', label: it.text, status: st8(key) });
       }
     }
