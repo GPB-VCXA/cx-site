@@ -70,6 +70,17 @@ button.link{border:0;background:none;padding:4px 6px;color:var(--navy2);text-dec
 #sheet.on{display:flex}
 .sheet-card{background:#fff;width:100%;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
 .sheet-card h2{margin:0 0 10px;color:var(--navy);font-size:18px}
+.upper2{text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:700;margin-bottom:6px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.rchip{display:flex;gap:6px;align-items:baseline;text-align:left;border-radius:20px;padding:8px 12px;font-size:14px;max-width:100%}
+.rchip span{font-size:11px;font-weight:700;color:var(--green)}
+.rchip.on{border:2px solid var(--green);background:#f3faf6}
+body.wide main{max-width:1280px;margin:0 auto;padding-left:20px;padding-right:20px}
+body.wide .cols{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:16px;align-items:start}
+body.wide .quick{grid-template-columns:repeat(4,1fr)}
+body.wide .clock{font-size:64px}
+body.wide #sheet{align-items:center;justify-content:center}body.wide .sheet-card{max-width:640px;border-radius:18px}
+body.wide nav#tabs{justify-content:center}body.wide nav#tabs button{max-width:180px}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;padding:12px 14px;border-radius:10px;opacity:0;transform:translateY(10px);transition:.2s;pointer-events:none;z-index:20}
 #toast.on{opacity:1;transform:none}
 </style>
@@ -133,27 +144,51 @@ const Cx = (() => {
   const fmtH = v => (Math.round((v || 0) * 100) / 100).toFixed(2);
 
   // ---------- CSV from the PC logger ----------
-  function parseCsv(text) {
+  function parseCsv(text, delim = ',') {
     const rows = []; let row = [], f = '', q = false;
     for (let i = 0; i < text.length; i++) {
       const c = text[i];
       if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
       else if (c === '"') q = true;
-      else if (c === ',') { row.push(f); f = ''; }
+      else if (c === delim) { row.push(f); f = ''; }
       else if (c === '\n') { row.push(f); rows.push(row); row = []; f = ''; }
       else if (c !== '\r') f += c;
     }
     if (f !== '' || row.length) { row.push(f); rows.push(row); }
     return rows;
   }
-  // Columns: Date,Start,End,Seconds,State,Process,Title
-  function parseLog(text) {
-    const rows = parseCsv(text.replace(/^﻿/, ''));
+  // Log files may have been opened and re-saved in Excel, which rewrites dates in the PC's regional
+  // format (e.g. "01 12 2026" or "01/12/2026"), may drop seconds or add AM/PM, and may use ; as separator.
+  const csvRows = text => {
+    text = text.replace(/^﻿/, '');
+    const first = text.split(/\r?\n/, 1)[0] || '';
+    return parseCsv(text, first.includes(';') && !first.includes(',') ? ';' : first.includes('\t') && !first.includes(',') ? '\t' : ',');
+  };
+  function normDate(s, fallback) {
+    s = String(s || '').trim(); let m;
+    if ((m = /^(\d{4})[-\/. ](\d{1,2})[-\/. ](\d{1,2})/.exec(s))) return `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`;
+    if ((m = /^(\d{1,2})[-\/. ](\d{1,2})[-\/. ](\d{4})/.exec(s))) return `${m[3]}-${pad(+m[2])}-${pad(+m[1])}`; // day first (SA)
+    if ((m = /^(\d{5})(\.\d+)?$/.exec(s))) return ymd(new Date(1899, 11, 30 + Number(m[1])));          // Excel serial
+    return fallback || null;
+  }
+  function normTime(s) {
+    s = String(s || '').trim(); const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?$/.exec(s);
+    if (!m) { const f = Number(s); return s !== '' && f >= 0 && f < 1 ? Math.round(f * 86400) : null; }   // Excel time fraction
+    let h = +m[1]; if (m[4]) { const pm = /p/i.test(m[4]); if (h === 12) h = pm ? 12 : 0; else if (pm) h += 12; }
+    return h * 3600 + (+m[2]) * 60 + (+(m[3] || 0));
+  }
+  const fileDateOf = name => { const m = /(\d{4}-\d{2}-\d{2})\.csv$/i.exec(name || ''); return m ? m[1] : null; };
+  // Columns: Date,Start,End,Seconds,State,Process,Title. The file name's date wins: one file = one day.
+  function parseLog(text, fileDate) {
     const out = [];
-    for (const r of rows) {
-      if (r.length < 5 || r[0] === 'Date' || !/^\d{4}-\d{2}-\d{2}$/.test(r[0])) continue;
-      const sec = Number(r[3]); if (!(sec > 0)) continue;
-      out.push({ date: r[0], start: secOf(r[1]), end: secOf(r[2]), sec, state: (r[4] || 'ACTIVE').toUpperCase(), proc: r[5] || '', title: r[6] || '' });
+    for (const r of csvRows(text)) {
+      if (r.length < 5 || !normDate(r[0])) continue;
+      const date = fileDate || normDate(r[0]);
+      const start = normTime(r[1]), end = normTime(r[2]);
+      let sec = Number(String(r[3]).replace(',', '.'));
+      if (!(sec > 0) && start !== null && end !== null) sec = end - start;
+      if (!(sec > 0) || start === null) continue;
+      out.push({ date, start, end: end ?? start + sec, sec, state: (r[4] || 'ACTIVE').trim().toUpperCase(), proc: r[5] || '', title: r[6] || '' });
     }
     return out;
   }
@@ -260,19 +295,24 @@ const Cx = (() => {
 
   // ---------- email ----------
   // mail-YYYY-MM-DD.csv columns: Date,Time,Direction,Folder,Subject,From,To,Attachments
-  function parseMail(text) {
-    return parseCsv(text.replace(/^﻿/, '')).filter(r => /^\d{4}-\d{2}-\d{2}$/.test(r[0])).map(r => ({
-      date: r[0], time: (r[1] || '').slice(0, 5), dir: (r[2] || '').toUpperCase(), folder: r[3] || '', subject: r[4] || '', from: r[5] || '', to: r[6] || '', att: Number(r[7]) || 0,
+  function parseMail(text, fileDate) {
+    return csvRows(text).filter(r => r.length >= 5 && normDate(r[0])).map(r => ({
+      date: fileDate || normDate(r[0]), time: (t => t === null ? '' : hhmm(t))(normTime(r[1])), dir: (r[2] || '').trim().toUpperCase(), folder: r[3] || '', subject: r[4] || '', from: r[5] || '', to: r[6] || '', att: Number(r[7]) || 0,
     }));
   }
   const convKey = s => (s || '').replace(/^\s*((re|fw|fwd|aw|wg|antw|tr)\s*(\[\d+\])?\s*:\s*)+/i, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const emailSenderOf = title => { const m = /^Email: .*? \| from (.*?)(?: \[[^\]]*\])?$/.exec(title || ''); return m ? m[1].trim() : null; };
+  /** Emails the user has deleted: hidden = { subjects: {convKey: 1}, senders: {lowercased: 1} } */
+  const mailHidden = (hidden, subject, from) => !!hidden && ((subject != null && hidden.subjects?.[convKey(subject) || '(no subject)']) || (from && hidden.senders?.[String(from).trim().toLowerCase()]));
+  /** Replace deleted-email segments with Away (no details), like the tracker's never-record list. */
+  const hideMailSegs = (segs, hidden) => (segs || []).map(s => { if (s.state !== 'ACTIVE') return s; const sub = emailSubjectOf(s.title); return sub !== null && mailHidden(hidden, sub, emailSenderOf(s.title)) ? { ...s, state: 'IDLE', proc: '', title: '' } : s; });
   const emailSubjectOf = title => { const m = /^(Email|Draft): (.*?)(?: \| (?:from|to) .*?)?(?: \[[^\]]*\])?$/.exec(title || ''); return m ? m[2] : null; };
   /** One day's email activity: conversations with PC time spent and messages in/out. */
   function emailDay(segs, mail, st) {
     const conv = {};
-    const get = subj => { const k = convKey(subj) || '(no subject)'; return conv[k] = conv[k] || { key: k, subject: subj.replace(/^\s*((re|fw|fwd)\s*:\s*)+/i, ''), sec: 0, drafts: 0, inbound: [], outbound: [], project: null }; };
-    (segs || []).forEach(sg => { if (sg.state !== 'ACTIVE') return; const sub = emailSubjectOf(sg.title); if (sub === null) return; const c = get(sub); c.sec += sg.sec; if (sg.title.startsWith('Draft:')) c.drafts += sg.sec; });
-    (mail || []).forEach(m => { const c = get(m.subject); (m.dir === 'OUT' ? c.outbound : c.inbound).push(m); });
+    const get = subj => { const k = convKey(subj) || '(no subject)'; return conv[k] = conv[k] || { key: k, subject: subj.replace(/^\s*((re|fw|fwd)\s*:\s*)+/i, ''), sec: 0, drafts: 0, inbound: [], outbound: [], project: null, senders: {} }; };
+    (segs || []).forEach(sg => { if (sg.state !== 'ACTIVE') return; const sub = emailSubjectOf(sg.title); if (sub === null) return; const c = get(sub); c.sec += sg.sec; if (sg.title.startsWith('Draft:')) c.drafts += sg.sec; const fr = emailSenderOf(sg.title); if (fr) c.senders[fr] = 1; });
+    (mail || []).forEach(m => { const c = get(m.subject); (m.dir === 'OUT' ? c.outbound : c.inbound).push(m); if (m.dir !== 'OUT' && m.from) c.senders[m.from] = 1; });
     Object.values(conv).forEach(c => { for (const p of st.projects) if (p.keywords && matchAny(p.keywords, c.subject)) { c.project = p.id; break; } });
     return Object.values(conv).sort((a, b) => b.sec - a.sec || (b.inbound.length + b.outbound.length) - (a.inbound.length + a.outbound.length));
   }
@@ -522,7 +562,7 @@ const Cx = (() => {
         { v: excelDate(r.date), s: S.date }, DAYN[dow(r.date)],
         r.start ? { v: secOf(r.start + (r.start.length === 5 ? ':00' : '')) / 86400, s: S.time } : '',
         r.end ? { v: secOf(r.end + (r.end.length === 5 ? ':00' : '')) / 86400, s: S.time } : '',
-        r.code, codeName(r.code), { v: r.description || '', s: S.wrap }, r.source === 'site' ? 'Site' : r.source === 'manual' ? 'Manual' : 'PC',
+        r.code, codeName(r.code), { v: r.description || '', s: S.wrap }, r.device || (r.source === 'site' ? 'Site' : r.source === 'manual' ? 'Manual' : 'PC'),
         { v: Number(r.hours) || 0, s: S.num }, { v: r.billHrs, s: S.num }, { v: r.overHrs, s: S.num },
         { f: `J${n}*$B$7`, v: r.amount, s: S.cur },
       ]);
@@ -561,7 +601,7 @@ const Cx = (() => {
   return {
     pad, ymd, parseYmd, addDays, dow, todayStr, monthOf, weekStart, isoWeekKey, secOf, hhmm, daysInMonth, monthName,
     easter, saHolidays, isHoliday, isWorkday, addBusinessDays, workdaysInMonth, lastWorkday,
-    fmtR, fmtH, parseLog, parseMail, emailDay, emailSubjectOf, mailEvidence, convKey, classifySeg, cleanTitle, buildBlocks, roundHours, applyCap, monthSummary, entryBillable, sortEntries,
+    fmtR, fmtH, parseLog, parseMail, fileDateOf, normDate, emailSenderOf, mailHidden, hideMailSegs, emailDay, emailSubjectOf, mailEvidence, convKey, classifySeg, cleanTitle, buildBlocks, roundHours, applyCap, monthSummary, entryBillable, sortEntries,
     PHASES, EVENT_TYPES, itemActive, tasksForRange, openOverdue, timesheetWorkbook, workbook, crc32,
   };
 })();
@@ -667,7 +707,8 @@ const Site = (() => {
     return {
       v: 1,
       settings: { consultant: '', projects: d.projects, primaryProject: d.primaryProject, codes: d.codes, rounding: d.rounding, meetingDays: d.meetingDays,
-        projectStart: d.projectStart, acxmsName: d.acxmsName, alertLevels: d.alertLevels, gps: true, quick: QUICK },
+        projectStart: d.projectStart, acxmsName: d.acxmsName, alertLevels: d.alertLevels, gps: true, quick: QUICK,
+        device: Math.min(screen.width, screen.height) >= 600 ? 'Tablet' : 'Phone', remindHours: 2 },
       scope: clone(CxDefaults.scope), plan: { phases: {}, phaseStart: {}, events: [], status: {}, siteDays: {} },
       packAt: null, mtd: null, entries: [], running: null, phoneStatus: {}, phoneEvents: [], phoneSiteDays: {}, deleted: [], lastSent: null,
     };
@@ -711,15 +752,16 @@ const Site = (() => {
   async function start(qi) {
     const q = st().quick[qi]; if (!q) return;
     if (S.running) stop(true);
-    S.running = { id: 'site-' + uid(), startMs: Date.now(), code: q.code, label: q.label, project: st().primaryProject, description: q.label, loc: null };
-    markSiteDay(today()); save(); render();
+    S.running = { id: 'site-' + uid(), startMs: Date.now(), touchMs: Date.now(), code: q.code, label: q.label, project: st().primaryProject, description: q.label, loc: null };
+    if (st().device !== 'Tablet' || q.code === 'SIT') markSiteDay(today());
+    save(); render();
     if (navigator.vibrate) navigator.vibrate(40);
     const loc = await getLocation();
     if (loc && S.running) { S.running.loc = loc; save(); render(); }
   }
-  function stop(silent) {
+  function stop(silent, atMs) {
     const r = S.running; if (!r) return;
-    const endMs = Date.now();
+    const endMs = Math.max(r.startMs + 60000, Math.min(Date.now(), atMs || Date.now()));
     // split at midnight if needed
     let s = new Date(r.startMs);
     while (s.getTime() < endMs) {
@@ -729,7 +771,7 @@ const Site = (() => {
       if (sec >= 60) S.entries.push({
         id: r.id + (s.getTime() === r.startMs ? '' : '-' + Cx.ymd(s)), date: Cx.ymd(s), start: nowHM(s), end: nowHM(new Date(segEnd)),
         hours: Cx.roundHours(sec, st().rounding), project: r.project, code: r.code, description: r.description || r.label,
-        source: 'site', billable: codeBill(r.code), location: r.loc || '', updated: Date.now(),
+        source: 'site', device: st().device || 'Phone', billable: codeBill(r.code), location: r.loc || '', updated: Date.now(),
       });
       s = new Date(dayEnd);
     }
@@ -737,7 +779,51 @@ const Site = (() => {
     if (!silent) { if (navigator.vibrate) navigator.vibrate([30, 60, 30]); toast('Saved to today\'s log.'); }
     render();
   }
-  function runSet(k, v) { if (!S.running) return; S.running[k] = v; if (k === 'code') S.running.label = codeName(v); save(); }
+  function runSet(k, v) { if (!S.running) return; S.running[k] = v; S.running.touchMs = Date.now(); S.running.reminded = false; if (k === 'code') S.running.label = codeName(v); save(); }
+  // ---------- recent descriptions (one-tap start / switch) ----------
+  function recent() {
+    const seen = new Set(), out = [], since = Cx.addDays(today(), -30);
+    for (const e of S.entries.slice().sort((a, b) => (b.updated || 0) - (a.updated || 0))) {
+      if (e.date < since || !e.description) continue;
+      const k = e.code + '|' + e.description.trim().toLowerCase(); if (seen.has(k)) continue;
+      seen.add(k); out.push({ code: e.code, description: e.description.trim(), project: e.project });
+      if (out.length >= 8) break;
+    }
+    return out;
+  }
+  async function startRecent(i) {
+    const x = recent()[i]; if (!x) return;
+    if (S.running) {                        // same activity running: just relabel; otherwise switch
+      if (Date.now() - S.running.startMs < 3 * 60000) { Object.assign(S.running, { code: x.code, label: codeName(x.code), description: x.description, project: x.project, touchMs: Date.now() }); save(); render(); return; }
+      stop(true);
+    }
+    S.running = { id: 'site-' + uid(), startMs: Date.now(), touchMs: Date.now(), code: x.code, label: codeName(x.code), project: x.project || st().primaryProject, description: x.description, loc: null };
+    if (st().device !== 'Tablet') markSiteDay(today());
+    save(); render(); if (navigator.vibrate) navigator.vibrate(40);
+    const loc = await getLocation(); if (loc && S.running) { S.running.loc = loc; save(); }
+  }
+  // ---------- "still on it?" reminder ----------
+  function checkReminder() {
+    const r = S.running, h = Number(st().remindHours) || 0; if (!r || !h || r.reminded) return;
+    if (Date.now() - (r.touchMs || r.startMs) < h * 3.6e6) return;
+    r.reminded = true; save();
+    if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    try { if (window.Notification && Notification.permission === 'granted') navigator.serviceWorker?.getRegistration().then(g => g && g.showNotification('Cx Site — still on it?', { body: `${r.description || r.label} · running ${dur(Date.now() - r.startMs)}`, icon: 'icon-192.png', tag: 'cx-remind' })); } catch (e) {}
+    $('#sheet').innerHTML = `<div class="sheet-card"><h2>Still on it?</h2>
+      <p><b>${esc(r.description || r.label)}</b><br><span class="muted">${esc(r.code)} · running since ${esc(nowHM(new Date(r.startMs)))} (${dur(Date.now() - r.startMs)})</span></p>
+      <div class="btns"><button class="primary" onclick="Site.stillOn()">Yes, still on it</button></div>
+      <label>Stopped earlier? Stop time <input id="r_end" type="time" value="${esc(nowHM(new Date((r.touchMs || r.startMs) + h * 3.6e6)))}"></label>
+      <div class="btns"><button onclick="Site.stopAt()">Stop at that time</button><span class="grow"></span><button class="ghost" onclick="Site.closeSheet(); Site.go('now')">Switch activity</button></div></div>`;
+    $('#sheet').classList.add('on');
+  }
+  function stillOn() { if (S.running) { S.running.touchMs = Date.now(); S.running.reminded = false; save(); } closeSheet(); render(); }
+  function stopAt() {
+    const v = $('#r_end').value, r = S.running; if (!r || !v) return;
+    const [hh, mm] = v.split(':').map(Number), d = new Date(); d.setHours(hh, mm, 0, 0);
+    if (d.getTime() < r.startMs) d.setDate(d.getDate() + 1);
+    closeSheet(); stop(false, d.getTime());
+  }
+  function askNotify() { if (window.Notification && Notification.permission === 'default') Notification.requestPermission().then(() => render()); }
   function runStartEdit() {
     const r = S.running; if (!r) return;
     const v = prompt('Correct the start time (HH:MM, today):', nowHM(new Date(r.startMs))); if (!v) return;
@@ -849,7 +935,7 @@ const Site = (() => {
         const o = JSON.parse(await i.files[0].text());
         if (o.schema === 'cx-site-backup/1') { if (confirm('Restore this phone backup? It replaces everything on this phone.')) { S = { ...fresh(), ...o.data }; save(); render(); toast('Restored.'); } return; }
         if (o.schema !== 'cx-phone-pack/1') return alert('This is not a "Send to phone" file from the PC Timesheet & Planner.');
-        S.settings = { ...st(), ...o.settings, gps: st().gps, quick: st().quick };
+        S.settings = { ...st(), ...o.settings, gps: st().gps, quick: st().quick, device: st().device, remindHours: st().remindHours };
         S.scope = o.scope; S.plan = o.plan; S.mtd = o.monthToDate || null; S.packAt = Date.parse(o.exported) || Date.now();
         // phone ticks / events now reflected on the PC are dropped from the phone's pending list
         const exp = Date.parse(o.exported) || 0;
@@ -889,10 +975,11 @@ const Site = (() => {
       <div id="clock" class="clock">${dur(Date.now() - r.startMs)}</div>
       <select onchange="Site.runSet('code', this.value)">${codeOpts(r.code)}</select>
       <select onchange="Site.runSet('project', this.value)">${projOpts(r.project)}</select>
-      <textarea rows="2" placeholder="What / where (e.g. L3 witness CRAH 1-4, Hall A)" onchange="Site.runSet('description', this.value)">${esc(r.description)}</textarea>
+      <textarea rows="2" placeholder="What / where (e.g. Review JNB03 IFC electrical drawings)" onchange="Site.runSet('description', this.value)">${esc(r.description)}</textarea>
       <div class="muted small">${r.loc ? '📍 ' + esc(r.loc) : st().gps ? '📍 getting location…' : ''}</div>
       <div class="btns"><button class="ghost" onclick="Site.discard()">Discard</button><span class="grow"></span><button class="stop" onclick="Site.stop()">■ Stop</button></div>
     </div>` : `<div class="card idle"><div class="clock muted">0:00</div><div class="muted">Tap an activity to start the clock. Tapping another one switches.</div></div>`}
+    ${recent().length ? `<div class="card recent"><div class="small upper2">Recent — one tap to ${r ? 'switch' : 'start'}</div><div class="chips">${recent().map((x, i) => `<button class="rchip ${r && r.description === x.description && r.code === x.code ? 'on' : ''}" onclick="Site.startRecent(${i})"><span>${esc(x.code)}</span>${esc(x.description.length > 48 ? x.description.slice(0, 46) + '…' : x.description)}</button>`).join('')}</div></div>` : ''}
     <div class="quick">${st().quick.map((q, i) => `<button class="${r && r.label === q.label ? 'on' : ''}" onclick="Site.start(${i})"><b>${esc(q.label)}</b><span>${esc(q.code)}</span></button>`).join('')}</div>
     <div class="card"><div class="caprow"><b>Today ${Cx.fmtH(tot)} h</b><button class="link" onclick="Site.go('log')">View log</button></div>
       ${todays.slice(-4).reverse().map(e => `<div class="ent" onclick="Site.entEdit('${e.id}')"><span>${esc(e.start)}–${esc(e.end)}</span><span class="grow">${esc(e.code)} · ${esc(e.description)}</span><b>${Cx.fmtH(e.hours)}</b></div>`).join('') || '<div class="muted small">Nothing logged yet today.</div>'}
@@ -947,6 +1034,9 @@ const Site = (() => {
       <label>Default project <select onchange="Site.setSetting('primaryProject', this.value)">${projOpts(st().primaryProject)}</select></label>
       <label>Round each entry to <select onchange="Site.setSetting('rounding', +this.value)">${[['0', 'No rounding'], ['0.1', '0.1 h (6 min)'], ['0.25', '0.25 h (15 min)'], ['0.5', '0.5 h']].map(([v, l]) => `<option value="${v}"${String(st().rounding) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="chk"><input type="checkbox" ${st().gps ? 'checked' : ''} onchange="Site.setSetting('gps', this.checked)"> Stamp GPS location when a timer starts</label>
+      <label>This device is my <select onchange="Site.setSetting('device', this.value)">${['Phone', 'Tablet'].map(v => `<option${st().device === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label>"Still on it?" reminder after <select onchange="Site.setSetting('remindHours', +this.value)">${[['0', 'Off'], ['1', '1 hour'], ['1.5', '1½ hours'], ['2', '2 hours'], ['3', '3 hours']].map(([v, l]) => `<option value="${v}"${String(st().remindHours) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      ${window.Notification && Notification.permission === 'default' ? '<div class="btns"><button onclick="Site.askNotify()">Allow reminder notifications</button></div>' : ''}
       <h3>Activity buttons</h3>
       ${st().quick.map((q, i) => `<div class="row2"><input value="${esc(q.label)}" onchange="Site.quickSet(${i}, 'label', this.value)"><select onchange="Site.quickSet(${i}, 'code', this.value)">${codeOpts(q.code)}</select></div>`).join('')}
       <div class="btns"><button onclick="Site.backup()">Back up phone data</button><span class="grow"></span></div>
@@ -961,18 +1051,22 @@ const Site = (() => {
     const P = planView(), d = today();
     const open = Cx.tasksForRange(P, S.scope, d, d, st()).filter(t => !t.status).length + Cx.openOverdue(P, S.scope, d, st()).length;
     $('#tabs').innerHTML = TABS.map(([k, l, i]) => `<button class="${view === k ? 'on' : ''}" onclick="Site.go('${k}')"><span class="ic">${i}</span>${l}${k === 'today' && open ? `<i class="badge">${open}</i>` : ''}${k === 'send' && unsent().length ? `<i class="badge amber">${unsent().length}</i>` : ''}</button>`).join('');
-    $('#title').textContent = { now: S.running ? 'On the clock' : 'Cx Site', today: 'Today\'s plan', log: 'Site log', send: 'Send & settings' }[view];
-    $('#main').innerHTML = { now: vNow, today: vToday, log: vLog, send: vSend }[view]();
+    $('#title').textContent = { now: (S.running ? 'On the clock' : 'Cx Site') + (st().device === 'Tablet' ? ' · Tablet' : ''), today: 'Today\'s plan', log: 'Site log', send: 'Send & settings' }[view];
+    const wide = window.innerWidth >= 820;
+    document.body.classList.toggle('wide', wide);
+    $('#main').innerHTML = view === 'now' && wide ? `<div class="cols"><div>${vNow()}</div><div>${vToday()}</div></div>` : { now: vNow, today: vToday, log: vLog, send: vSend }[view]();
     clearInterval(timerHandle);
-    if (S.running && view === 'now') timerHandle = setInterval(() => { const c = $('#clock'); if (c && S.running) c.textContent = dur(Date.now() - S.running.startMs); }, 15000);
+    if (S.running) timerHandle = setInterval(() => { const c = $('#clock'); if (c && S.running) c.textContent = dur(Date.now() - S.running.startMs); checkReminder(); }, 15000);
+    setTimeout(checkReminder, 400);
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+  let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(render, 250); });
   document.addEventListener('DOMContentLoaded', () => {
     render();
     if (S.running && Date.now() - S.running.startMs > 12 * 3.6e6) setTimeout(() => alert('A timer has been running for more than 12 hours. If you forgot to stop it, tap "change" to fix the start time, or stop it and edit the entry in the Log.'), 300);
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   });
-  return { go, start, stop, runSet, runStartEdit, discard, entEdit, entSave, entDel, entAdd, closeSheet, setTask, taskNote, addEvent, sendToPc, importPack, backup, setSetting, quickSet, siteDay, _state: () => S };
+  return { go, start, startRecent, stillOn, stopAt, askNotify, stop, runSet, runStartEdit, discard, entEdit, entSave, entDel, entAdd, closeSheet, setTask, taskNote, addEvent, sendToPc, importPack, backup, setSetting, quickSet, siteDay, _state: () => S };
 })();
 
 </script>
