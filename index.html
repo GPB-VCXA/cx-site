@@ -83,6 +83,46 @@ body.wide #sheet{align-items:center;justify-content:center}body.wide .sheet-card
 body.wide nav#tabs{justify-content:center}body.wide nav#tabs button{max-width:180px}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(86px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;padding:12px 14px;border-radius:10px;opacity:0;transform:translateY(10px);transition:.2s;pointer-events:none;z-index:20}
 #toast.on{opacity:1;transform:none}
+nav#tabs button{font-size:11px}
+/* to-do, Response by, minutes */
+.wk h3{display:flex;align-items:center;gap:6px}
+.wk .cnt{background:var(--soft);color:var(--navy);border-radius:9px;padding:0 7px;font-size:11px}
+.wk-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}.wk-head h2{margin:0}
+.wk-add{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 10px}
+.wk-add input:first-child,.wk-add #wkRText{flex:1 1 260px;min-width:0}
+.wk-add input,.wk-add select{width:auto;margin:0}
+.wk-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 0;border-top:1px solid var(--line)}
+.wk-row>input[type=checkbox]{width:20px;height:20px;margin:0;flex:none}
+.wk-row .wk-text{flex:1 1 220px;cursor:pointer}
+.wk-row.done .wk-text{text-decoration:line-through;color:var(--muted)}
+.wk-row.over{background:#fdf2f2}
+.wk-row .party{color:var(--navy);white-space:nowrap}
+.wk-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.wk-date{width:auto!important;padding:3px 5px!important;margin:0!important;font-size:12px!important}
+.link-row{cursor:pointer}.link-row:hover{background:var(--soft)}
+.pri{border-radius:10px;padding:1px 9px;font-size:11px;font-weight:700;border:0;cursor:pointer;flex:none}
+.pri.red{background:#f8e1e1;color:#b83232}.pri.amber{background:#fbefd6;color:#8a5a12}.pri.grey{background:#eceff2;color:#66737f}
+.dont{border-color:#ecbcbc;border-width:2px}
+.wk-cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.wk-cal button{text-align:left;display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px}
+.wk-cal button span{font-size:12px;color:var(--muted)}
+.wk-cal .ghost2{border-style:dashed}
+.mt-title{font-size:20px!important;font-weight:700;color:var(--navy);width:100%;margin:6px 0}
+.mt-meta{display:flex;flex-wrap:wrap;gap:8px}.mt-meta label{flex:1 1 140px;font-size:12px;color:var(--muted);display:flex;flex-direction:column}
+.mt-meta input,.mt-meta select{width:100%}
+.wk textarea{width:100%}
+.sec .sec-h{margin:0 0 6px;color:var(--navy);font-size:15px;text-transform:none;letter-spacing:0}
+.mi{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:5px 0;border-top:1px solid var(--line)}
+.mi-t{font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted);width:40px;flex:none}
+.mi-tag{width:auto!important;margin:0!important;font-size:12px!important;padding:4px!important}
+.mi.decision .mi-tag{color:#1f7a4c;font-weight:700}.mi.action .mi-tag{color:#b83232;font-weight:700}
+.mi-text{flex:1 1 260px;margin:0!important;min-width:0}
+.mi-act{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.mi-act input,.mi-act select{width:auto!important;margin:0!important;font-size:13px}
+.mi-own{width:140px!important}
+.mi-add{width:100%;margin-top:6px!important;border-style:dashed!important}
+.btns-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tred{color:#b83232}
+
 </style>
 </head>
 <body>
@@ -602,10 +642,82 @@ const Cx = (() => {
     return { bytes: workbook(sheets), summary: sum };
   }
 
+  // ---------- to-dos, Response by, minutes: sync + Word export ----------
+  /** Merge two work stores ({todos, responses, meetings, calendar, deleted}) — newest `updated` wins per id. */
+  function mergeWork(a, b) {
+    a = a || {}; b = b || {};
+    const del = {}; [...(a.deleted || []), ...(b.deleted || [])].forEach(d => { if (!del[d.id] || del[d.id] < d.at) del[d.id] = d.at; });
+    const out = { deleted: Object.entries(del).map(([id, at]) => ({ id, at })) };
+    for (const k of ['todos', 'responses', 'meetings']) {
+      const m = {};
+      [...(a[k] || []), ...(b[k] || [])].forEach(x => { if (!x || !x.id) return; if (!m[x.id] || (x.updated || 0) > (m[x.id].updated || 0)) m[x.id] = x; });
+      out[k] = Object.values(m).filter(x => !(del[x.id] && del[x.id] >= (x.updated || 0)));
+    }
+    const cal = {}; [...(a.calendar || []), ...(b.calendar || [])].forEach(e => { cal[e.date + '|' + e.start + '|' + e.subject] = e; });
+    out.calendar = Object.values(cal);
+    return out;
+  }
+  // calendar-YYYY-MM-DD.csv: Date,Start,End,Subject,Location,Organiser,Attendees,Online
+  function parseCalendar(text, fileDate) {
+    return csvRows(text).filter(r => r.length >= 4 && normDate(r[0])).map(r => ({
+      date: fileDate || normDate(r[0]), start: (t => t === null ? '' : hhmm(t))(normTime(r[1])), end: (t => t === null ? '' : hhmm(t))(normTime(r[2])),
+      subject: r[3] || '', location: r[4] || '', organiser: r[5] || '', attendees: (r[6] || '').split(';').map(s => s.trim()).filter(Boolean), online: /true|1|yes/i.test(r[7] || ''),
+    }));
+  }
+  const seriesKey = t => String(t || '').toLowerCase().replace(/\b(no\.?|#)\s*\d+\b/g, '').replace(/\d{1,2}[\/\-. ]\d{1,2}[\/\-. ]\d{2,4}|\d{4}-\d{2}-\d{2}/g, '').replace(/[^a-z]+/g, ' ').trim();
+
+  /** Minutes as a Word document (A4, Arial, UK English labels). */
+  function minutesDocx(mt, st) {
+    const P = (txt, o = {}) => `<w:p><w:pPr>${o.style ? `<w:pStyle w:val="${o.style}"/>` : ''}${o.keep ? '<w:keepNext/>' : ''}<w:spacing w:before="${o.before ?? 0}" w:after="${o.after ?? 60}"/>${o.ind ? `<w:ind w:left="${o.ind}" w:hanging="${o.hang || 0}"/>` : ''}</w:pPr>${Array.isArray(txt) ? txt.join('') : R(txt, o)}</w:p>`;
+    const R = (t, o = {}) => `<w:r><w:rPr>${o.b ? '<w:b/>' : ''}${o.i ? '<w:i/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}${o.sz ? `<w:sz w:val="${o.sz}"/><w:szCs w:val="${o.sz}"/>` : ''}</w:rPr><w:t xml:space="preserve">${xesc(t)}</w:t></w:r>`;
+    const cell = (content, w, o = {}) => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ''}</w:tcPr>${content || P('')}</w:tc>`;
+    const table = (widths, rows, head) => `<w:tbl><w:tblPr><w:tblW w:w="${widths.reduce((a, b) => a + b, 0)}" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(s => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="A8B3C0"/>`).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${rows.map((r, ri) => `<w:tr>${ri === 0 && head ? '<w:trPr><w:tblHeader/></w:trPr>' : ''}${r.map((c, ci) => cell(P(c, ri === 0 && head ? { b: true, color: 'FFFFFF', after: 0 } : { after: 0 }), widths[ci], ri === 0 && head ? { fill: '1F3A5F' } : {})).join('')}</w:tr>`).join('')}</w:tbl>`;
+    const dateStr = mt.date ? parseYmd(mt.date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    const proj = st.projects.find(p => p.id === mt.project);
+    let body = P(mt.title || 'Minutes of meeting', { style: 'Title' });
+    body += table([2200, 7438], [
+      ['Meeting', mt.title || ''], ['Date', dateStr], ['Time', [mt.start, mt.end].filter(Boolean).join(' – ')],
+      ['Location', mt.location || (mt.online ? 'Microsoft Teams' : '')], ['Project', proj ? proj.name : (mt.project || '')], ['Minutes by', [st.consultant, st.role].filter(Boolean).join(', ')],
+    ]);
+    body += P('Attendees', { style: 'Heading1', keep: true });
+    const att = (mt.attendees || []).filter(Boolean);
+    body += att.length ? att.map(a => P('• ' + a, { ind: 284, hang: 284, after: 20 })).join('') : P('Not recorded.', { i: true });
+    const actions = [], who = o => (!o || /^(me|myself|self)$/i.test(o.trim())) ? (st.consultant || 'v-CxM') : o;
+    (mt.sections || []).forEach((sec, si) => {
+      body += P(`${si + 1}. ${sec.name}`, { style: 'Heading1', keep: true });
+      const items = (sec.items || []).filter(it => (it.text || '').trim());
+      if (!items.length) { body += P('Nothing to report.', { i: true, color: '66737F' }); return; }
+      items.forEach((it, ii) => {
+        const no = `${si + 1}.${ii + 1}`;
+        const runs = [R(no + '   ', { b: true })];
+        if (it.bf) runs.push(R('B/F ', { b: true, color: '66737F' }));
+        if (it.tag === 'decision') runs.push(R('DECISION: ', { b: true, color: '1F7A4C' }));
+        if (it.tag === 'action') runs.push(R('ACTION: ', { b: true, color: 'B83232' }));
+        runs.push(R(it.text));
+        if (it.tag === 'action') {
+          runs.push(R(`  (${who(it.owner)}${it.due ? ', by ' + parseYmd(it.due).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : ''})`, { i: true }));
+          actions.push([no, it.text, who(it.owner), it.due ? parseYmd(it.due).toLocaleDateString('en-GB') : '', it.status || 'Open']);
+        }
+        body += P(runs, { ind: 567, hang: 567, after: 60 });
+      });
+    });
+    if (actions.length) { body += P('Action summary', { style: 'Heading1', keep: true }); body += table([700, 5138, 1800, 1100, 900], [['No.', 'Action', 'By', 'Due', 'Status'], ...actions], true); }
+    body += P(`Issued ${mt.issuedAt ? new Date(mt.issuedAt).toLocaleDateString('en-GB') : 'in draft'}. Please advise of any corrections or omissions within two working days, otherwise these minutes will be taken as a true record.`, { i: true, sz: 16, before: 240, color: '66737F' });
+    const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="en-ZA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="60" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="160"/></w:pPr><w:rPr><w:b/><w:color w:val="1F3A5F"/><w:sz w:val="32"/><w:szCs w:val="32"/></w:rPr></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:spacing w:before="200" w:after="80"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:color w:val="1F3A5F"/><w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:style></w:styles>`;
+    return zip([
+      ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`],
+      ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`],
+      ['word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+      ['word/document.xml', doc], ['word/styles.xml', styles],
+    ]);
+  }
+
   return {
     pad, ymd, parseYmd, addDays, dow, todayStr, monthOf, weekStart, isoWeekKey, secOf, hhmm, daysInMonth, monthName,
     easter, saHolidays, isHoliday, isWorkday, addBusinessDays, workdaysInMonth, lastWorkday,
     fmtR, fmtH, parseLog, parseMail, fileDateOf, normDate, emailSenderOf, mailHidden, hideMailSegs, emailDay, emailSubjectOf, mailEvidence, convKey, classifySeg, cleanTitle, buildBlocks, roundHours, applyCap, monthSummary, entryBillable, sortEntries,
+    mergeWork, parseCalendar, seriesKey, minutesDocx,
     PHASES, EVENT_TYPES, itemActive, tasksForRange, openOverdue, timesheetWorkbook, workbook, crc32,
   };
 })();
@@ -662,6 +774,7 @@ const CxDefaults = (() => {
     primaryProject: 'DC', defaultProject: '', stickyProject: true,
     rounding: 0.1, mergeGapMin: 3, minBlockMin: 3, alertLevels: [0.75, 0.9, 1],
     projectStart: '', meetingDays: { emea: 'wed', oac: 'tue', gcCx: 'thu', report: 'fri' },
+    minuteSections: ['Safety', 'Programme', 'Electrical', 'Mechanical', 'BAS / BMS', 'Fire Detection', 'Fire Suppression', 'Wet Services', 'Electronic Systems', 'Any Other Business'],
     emailCoding: 'subject',
     // Emails in the journal whose subject matches a pattern are attached to the planner task as evidence.
     // autoClose: a match ticks the task off (use for things you send yourself). Turnaround events use "event".
@@ -692,6 +805,296 @@ if (typeof module !== 'undefined') module.exports = CxDefaults;
 
 </script>
 <script>
+/* To-do, Response by and Minutes — shared by the PC planner and Cx Site (tablet / phone). */
+const Wk = (() => {
+  'use strict';
+  let H = null;                       // host adapter, set by init()
+  const ui = { meetingId: null };
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const today = () => Cx.todayStr();
+  const nowHM = () => { const d = new Date(); return `${Cx.pad(d.getHours())}:${Cx.pad(d.getMinutes())}`; };
+  const st = () => H.st();
+  const W = () => { const S = H.S(); S.work = S.work || {}; ['todos', 'responses', 'meetings', 'calendar', 'deleted'].forEach(k => S.work[k] = S.work[k] || []); return S.work; };
+  const touch = x => { x.updated = Date.now(); return x; };
+  const save = () => { H.save(); H.render(); };
+  const PRI = { U: ['Urgent', 'red'], I: ['Important', 'amber'], N: ['Normal', 'grey'] };
+  const PORDER = { U: 0, I: 1, N: 2 };
+  const fmtD = s => s ? Cx.parseYmd(s).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+  const fmtLong = s => s ? Cx.parseYmd(s).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  const projOpts = sel => st().projects.map(p => `<option value="${esc(p.id)}"${p.id === sel ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+  const isMe = o => !o || /^(me|myself|self)$/i.test(o.trim()) || (st().consultant && o.trim().toLowerCase() === st().consultant.trim().toLowerCase());
+  const remove = (k, id) => { const w = W(); w[k] = w[k].filter(x => x.id !== id); w.deleted.push({ id, at: Date.now() }); };
+  const find = (k, id) => W()[k].find(x => x.id === id);
+  const meetingOf = id => find('meetings', id);
+  const enc = s => encodeURIComponent(s).replace(/'/g, '%27');
+
+  // ---------- to-dos ----------
+  const openTodos = () => W().todos.filter(t => t.status !== 'done');
+  const todoRank = t => { const d = today(); return t.due && t.due < d ? 0 : t.due === d ? 1 : 2; };
+  const sortTodos = l => l.slice().sort((a, b) => todoRank(a) - todoRank(b) || PORDER[a.pri || 'N'] - PORDER[b.pri || 'N'] || (a.due || '9').localeCompare(b.due || '9') || a.created - b.created);
+  function addTodo() {
+    const t = document.getElementById('wkText'); const text = t.value.trim(); if (!text) return t.focus();
+    W().todos.push(touch({ id: 'td-' + uid(), text, pri: document.getElementById('wkPri').value, due: document.getElementById('wkDue').value || '', project: document.getElementById('wkProj').value, status: 'open', created: Date.now() }));
+    t.value = ''; save(); setTimeout(() => document.getElementById('wkText')?.focus(), 30);
+  }
+  function todoSet(id, k, v) {
+    const t = find('todos', id); if (!t) return; t[k] = v;
+    if (k === 'status') t.doneAt = v === 'done' ? Date.now() : null;
+    touch(t); syncBack('todo', t); save();
+  }
+  function todoCycle(id) { const t = find('todos', id); if (t) todoSet(id, 'pri', { N: 'I', I: 'U', U: 'N' }[t.pri || 'N']); }
+  function todoEdit(id) { const t = find('todos', id); if (!t) return; const v = prompt('To-do:', t.text); if (v !== null && v.trim()) todoSet(id, 'text', v.trim()); }
+  function todoDel(id) { if (confirm('Delete this to-do?')) { unlinkFromMinutes(id); remove('todos', id); save(); } }
+  function todoRow(t) {
+    const d = today(), over = t.status !== 'done' && t.due && t.due < d, [pl, pc] = PRI[t.pri || 'N'], mt = t.meetingId && meetingOf(t.meetingId);
+    return `<div class="wk-row ${t.status === 'done' ? 'done' : ''} ${over ? 'over' : ''}">
+      <input type="checkbox" ${t.status === 'done' ? 'checked' : ''} onchange="Wk.todoSet('${t.id}', 'status', this.checked ? 'done' : 'open')">
+      <button class="pri ${pc}" title="Tap to change priority" onclick="Wk.todoCycle('${t.id}')">${pl}</button>
+      <span class="wk-text" onclick="Wk.todoEdit('${t.id}')">${esc(t.text)}</span>
+      <span class="wk-meta">${mt ? `<button class="link" onclick="Wk.openMeeting('${mt.id}')">📝 ${esc(mt.title.length > 28 ? mt.title.slice(0, 26) + '…' : mt.title)}</button>` : ''}
+        <input type="date" class="wk-date ${over ? 'tred' : ''}" value="${esc(t.due || '')}" onchange="Wk.todoSet('${t.id}', 'due', this.value)" title="Due">
+        <button class="link" onclick="Wk.todoDel('${t.id}')">✕</button></span>
+    </div>`;
+  }
+
+  // ---------- Response by ----------
+  const openResps = () => W().responses.filter(r => r.status !== 'closed');
+  function addResp() {
+    const t = document.getElementById('wkRText'), p = document.getElementById('wkRParty'); const text = t.value.trim(), party = p.value.trim();
+    if (!text || !party) return alert('Enter what is needed and who owes the response.');
+    W().responses.push(touch({ id: 'rb-' + uid(), text, party, due: document.getElementById('wkRDue').value || '', project: st().primaryProject, status: 'open', created: Date.now() }));
+    t.value = ''; save();
+  }
+  function respSet(id, k, v) { const r = find('responses', id); if (!r) return; r[k] = v; if (k === 'status' && v === 'closed') r.closedAt = Date.now(); touch(r); syncBack('resp', r); save(); }
+  function respChased(id) { const r = find('responses', id); if (!r) return; r.chased = [...(r.chased || []), today()].slice(-10); touch(r); save(); }
+  function respEdit(id) { const r = find('responses', id); if (!r) return; const v = prompt('What is needed:', r.text); if (v !== null && v.trim()) respSet(id, 'text', v.trim()); }
+  function respDel(id) { if (confirm('Delete this item?')) { unlinkFromMinutes(id); remove('responses', id); save(); } }
+  function respRow(r) {
+    const over = r.status !== 'closed' && r.due && r.due < today(), mt = r.meetingId && meetingOf(r.meetingId), last = (r.chased || []).slice(-1)[0];
+    return `<div class="wk-row ${r.status === 'closed' ? 'done' : ''} ${over ? 'over' : ''}">
+      <input type="checkbox" title="Response received" ${r.status === 'closed' ? 'checked' : ''} onchange="Wk.respSet('${r.id}', 'status', this.checked ? 'closed' : 'open')">
+      <b class="party">${esc(r.party)}</b>
+      <span class="wk-text" onclick="Wk.respEdit('${r.id}')">${esc(r.text)}</span>
+      <span class="wk-meta">${mt ? `<button class="link" onclick="Wk.openMeeting('${mt.id}')">📝 ${esc(mt.title.length > 24 ? mt.title.slice(0, 22) + '…' : mt.title)}</button>` : ''}
+        <input type="date" class="wk-date ${over ? 'tred' : ''}" value="${esc(r.due || '')}" onchange="Wk.respSet('${r.id}', 'due', this.value)" title="Response by">
+        ${r.status !== 'closed' ? `<button class="link" onclick="Wk.respChased('${r.id}')">${last ? 'Chased ' + esc(fmtD(last)) : 'Chased today'}</button>` : ''}
+        <button class="link" onclick="Wk.respDel('${r.id}')">✕</button></span>
+    </div>`;
+  }
+  const parties = () => [...new Set([...W().responses.map(r => r.party), ...W().meetings.flatMap(m => m.attendees || [])].filter(Boolean))].sort();
+
+  function vTodo() {
+    const d = today(), open = sortTodos(openTodos()), done = W().todos.filter(t => t.status === 'done').sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0)).slice(0, 30);
+    const groups = [['Overdue', open.filter(t => t.due && t.due < d)], ['Due today', open.filter(t => t.due === d)],
+      ['Urgent', open.filter(t => (!t.due || t.due > d) && t.pri === 'U')], ['Important', open.filter(t => (!t.due || t.due > d) && t.pri === 'I')], ['Normal', open.filter(t => (!t.due || t.due > d) && (t.pri || 'N') === 'N')]];
+    const ro = openResps().sort((a, b) => (a.due || '9').localeCompare(b.due || '9')), rc = W().responses.filter(r => r.status === 'closed').slice(-20).reverse();
+    return `
+    <section class="card wk">
+      <h2>To-do</h2>
+      <div class="wk-add">
+        <input id="wkText" placeholder="Add a to-do and press Enter" onkeydown="if(event.key==='Enter')Wk.addTodo()">
+        <select id="wkPri"><option value="U">Urgent</option><option value="I">Important</option><option value="N" selected>Normal</option></select>
+        <input id="wkDue" type="date" title="Due (optional)">
+        <select id="wkProj">${projOpts(st().primaryProject)}</select>
+        <button class="primary" onclick="Wk.addTodo()">Add</button>
+      </div>
+      ${groups.map(([g, l]) => l.length ? `<h3>${g} <span class="cnt">${l.length}</span></h3>${l.map(todoRow).join('')}` : '').join('') || '<p class="muted small">Nothing open. Actions you take on in meetings land here automatically.</p>'}
+      ${done.length ? `<details><summary class="small muted">Done (${done.length})</summary>${done.map(todoRow).join('')}</details>` : ''}
+    </section>
+    <section class="card wk">
+      <h2>Response by</h2>
+      <p class="small muted">What others owe you. Actions given to other people in minutes land here automatically.</p>
+      <div class="wk-add">
+        <input id="wkRParty" list="wkParties" placeholder="Who (e.g. GC, CxA, EoR)">
+        <datalist id="wkParties">${parties().map(p => `<option value="${esc(p)}">`).join('')}</datalist>
+        <input id="wkRText" placeholder="What is needed" onkeydown="if(event.key==='Enter')Wk.addResp()">
+        <input id="wkRDue" type="date" title="Response by">
+        <button class="primary" onclick="Wk.addResp()">Add</button>
+      </div>
+      ${ro.map(respRow).join('') || '<p class="muted small">Nothing outstanding.</p>'}
+      ${rc.length ? `<details><summary class="small muted">Received (${rc.length})</summary>${rc.map(respRow).join('')}</details>` : ''}
+    </section>`;
+  }
+  /** "Don't forget" card for the Dashboard / Today screen. */
+  function dashCard() {
+    const d = today(), open = sortTodos(openTodos()).filter(t => (t.due && t.due <= d) || t.pri === 'U');
+    const ro = openResps().filter(r => r.due && r.due < d);
+    if (!open.length && !ro.length) return '';
+    return `<section class="card wk dont">
+      <div class="wk-head"><h2>Don't forget</h2><button class="link" onclick="Wk.go('todo')">All to-dos</button></div>
+      ${open.slice(0, 8).map(todoRow).join('')}${open.length > 8 ? `<p class="small muted">+${open.length - 8} more</p>` : ''}
+      ${ro.length ? `<h3>Responses overdue <span class="cnt">${ro.length}</span></h3>${ro.slice(0, 5).map(respRow).join('')}` : ''}
+    </section>`;
+  }
+  const dueCount = () => { const d = today(); return openTodos().filter(t => (t.due && t.due <= d) || t.pri === 'U').length + openResps().filter(r => r.due && r.due < d).length; };
+
+  // ---------- minutes ----------
+  const sections = () => (st().minuteSections && st().minuteSections.length ? st().minuteSections : CxDefaults.settings.minuteSections);
+  function projectFor(title) { for (const p of st().projects) if (p.keywords && p.keywords.split('|').some(k => k.trim() && title.toLowerCase().includes(k.trim().toLowerCase()))) return p.id; return st().primaryProject; }
+  function newMeeting(calKey) {
+    const ev = calKey ? W().calendar.find(e => (e.date + '|' + e.start + '|' + e.subject) === decodeURIComponent(calKey)) : null;
+    const title = ev ? ev.subject : (prompt('Meeting name:', '') || '').trim(); if (!title) return;
+    const series = Cx.seriesKey(title), date = ev ? ev.date : today();
+    const prev = W().meetings.filter(m => m.series === series && m.date <= date).sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start));
+    const mt = touch({
+      id: 'mt-' + uid(), title, series, date, start: ev ? ev.start : nowHM(), end: ev ? ev.end : '', location: ev ? ev.location : '', online: ev ? ev.online : false,
+      attendees: ev && ev.attendees.length ? ev.attendees.slice() : (prev[0]?.attendees || []).slice(), project: projectFor(title), status: 'draft', created: Date.now(),
+      sections: sections().map(n => ({ name: n, items: [] })),
+    });
+    // bring forward open actions from earlier meetings in the same series
+    const seen = new Set();
+    prev.forEach(pm => (pm.sections || []).forEach(sec => (sec.items || []).forEach(it => {
+      if (it.tag !== 'action' || !it.linkId || seen.has(it.linkId)) return;
+      const rec = find(it.linkType === 'resp' ? 'responses' : 'todos', it.linkId);
+      if (!rec || rec.status === 'done' || rec.status === 'closed') return;
+      seen.add(it.linkId);
+      let tgt = mt.sections.find(s => s.name === sec.name) || mt.sections[mt.sections.length - 1];
+      tgt.items.push({ id: 'it-' + uid(), t: 'B/F', bf: true, tag: 'action', text: rec.text, owner: it.owner, due: rec.due, pri: rec.pri, linkId: it.linkId, linkType: it.linkType });
+    })));
+    W().meetings.push(mt); ui.meetingId = mt.id; save();
+  }
+  function openMeeting(id) { ui.meetingId = id; H.go('minutes'); }
+  function closeMeeting() { ui.meetingId = null; H.render(); }
+  const mtSet = (k, v) => { const m = meetingOf(ui.meetingId); if (!m) return; m[k] = k === 'attendees' ? v.split(/\n|;/).map(s => s.trim()).filter(Boolean) : v; if (k === 'title') m.series = Cx.seriesKey(v); touch(m); H.save(); };
+  function parseQuick(text) {
+    let tag = 'info', owner = '', m;
+    if ((m = /^\s*(a|action)\s*[:\-]\s*/i.exec(text))) { tag = 'action'; text = text.slice(m[0].length); }
+    else if ((m = /^\s*(d|decision)\s*[:\-]\s*/i.exec(text))) { tag = 'decision'; text = text.slice(m[0].length); }
+    if (tag === 'action' && (m = /\s@([^@]+?)\s*$/.exec(text))) { owner = m[1].trim(); text = text.slice(0, m.index).trim(); }
+    if (tag === 'action' && !owner) owner = 'Me';
+    return { tag, owner, text: text.trim() };
+  }
+  function addItem(si) {
+    const m = meetingOf(ui.meetingId), inp = document.getElementById('wkI' + si); if (!m || !inp) return;
+    const q = parseQuick(inp.value); if (!q.text) return;
+    const it = { id: 'it-' + uid(), t: nowHM(), tag: q.tag, text: q.text, owner: q.owner, due: '', pri: 'N' };
+    m.sections[si].items.push(it); if (it.tag === 'action') link(m, it);
+    touch(m); H.save(); H.render(); setTimeout(() => document.getElementById('wkI' + si)?.focus(), 30);
+  }
+  function itemSet(si, ii, k, v) {
+    const m = meetingOf(ui.meetingId); if (!m) return; const it = m.sections[si].items[ii]; if (!it) return;
+    it[k] = v; if (k === 'tag' && v === 'action' && !it.owner) it.owner = 'Me';
+    link(m, it); touch(m); save();
+  }
+  function itemDel(si, ii) {
+    const m = meetingOf(ui.meetingId); const it = m?.sections[si].items[ii]; if (!it) return;
+    if (it.linkId && !it.bf && confirm('Also delete the linked ' + (it.linkType === 'resp' ? 'Response by item' : 'to-do') + '?')) remove(it.linkType === 'resp' ? 'responses' : 'todos', it.linkId);
+    m.sections[si].items.splice(ii, 1); touch(m); save();
+  }
+  /** Keep an action item and its to-do / Response by record in step. */
+  function link(m, it) {
+    const w = W();
+    if (it.tag !== 'action') { if (it.linkId && !it.bf) remove(it.linkType === 'resp' ? 'responses' : 'todos', it.linkId); delete it.linkId; delete it.linkType; return; }
+    const wantType = isMe(it.owner) ? 'todo' : 'resp';
+    if (it.linkId && it.linkType !== wantType) { remove(it.linkType === 'resp' ? 'responses' : 'todos', it.linkId); delete it.linkId; }
+    let rec = it.linkId && find(wantType === 'todo' ? 'todos' : 'responses', it.linkId);
+    if (!rec) {
+      rec = { id: (wantType === 'todo' ? 'td-' : 'rb-') + uid(), status: 'open', created: Date.now(), project: m.project, meetingId: m.id };
+      (wantType === 'todo' ? w.todos : w.responses).push(rec); it.linkId = rec.id; it.linkType = wantType;
+    }
+    Object.assign(rec, { text: it.text, due: it.due || '', meetingId: rec.meetingId || m.id });
+    if (wantType === 'todo') rec.pri = it.pri || 'N'; else rec.party = it.owner;
+    touch(rec);
+  }
+  /** A to-do or Response by edited in its own list: reflect text/due in the minutes item(s). */
+  function syncBack(type, rec) {
+    W().meetings.forEach(m => (m.sections || []).forEach(s => s.items.forEach(it => { if (it.linkId === rec.id) { it.text = rec.text; it.due = rec.due; if (type === 'todo') it.pri = rec.pri; touch(m); } })));
+  }
+  function unlinkFromMinutes(id) { W().meetings.forEach(m => (m.sections || []).forEach(s => s.items.forEach(it => { if (it.linkId === id) { delete it.linkId; touch(m); } }))); }
+  const itemStatus = it => { if (!it.linkId) return ''; const r = find(it.linkType === 'resp' ? 'responses' : 'todos', it.linkId); return !r ? '' : (r.status === 'done' ? 'Done' : r.status === 'closed' ? 'Received' : 'Open'); };
+  function setIssued(on) { const m = meetingOf(ui.meetingId); if (!m) return; m.status = on ? 'issued' : 'draft'; m.issuedAt = on ? Date.now() : null; touch(m); if (on && H.onIssued) H.onIssued(m); save(); }
+  function delMeeting() { const m = meetingOf(ui.meetingId); if (!m || !confirm(`Delete the minutes of "${m.title}" (${m.date})? To-dos and Response by items already created are kept.`)) return; remove('meetings', m.id); ui.meetingId = null; save(); }
+  const fileBase = m => `Minutes - ${m.title} - ${m.date}`.replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim();
+  const forDoc = m => ({ ...m, sections: m.sections.map(s => ({ ...s, items: s.items.map(it => ({ ...it, status: itemStatus(it) || (it.tag === 'action' ? 'Open' : '') })) })) });
+  function summary(m) {
+    const acts = []; m.sections.forEach((s, si) => s.items.forEach((it, ii) => { if (it.tag === 'action' && it.text) acts.push(`  ${si + 1}.${ii + 1}  ${it.text} — ${isMe(it.owner) ? (st().consultant || 'v-CxM') : it.owner}${it.due ? ', by ' + Cx.parseYmd(it.due).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}`); }));
+    return `Good day all,\n\nPlease find attached the minutes of ${m.title}, held on ${fmtLong(m.date)}.\n\n${acts.length ? 'Actions arising:\n' + acts.join('\n') + '\n\n' : ''}Please advise of any corrections or omissions within two working days.\n\nKind regards\n${st().consultant || ''}${st().role ? '\n' + st().role : ''}`;
+  }
+  function exportWord() { const m = meetingOf(ui.meetingId); if (!m) return; H.download(fileBase(m) + '.docx', Cx.minutesDocx(forDoc(m), st()), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'); }
+  function outlookDraft() {
+    const m = meetingOf(ui.meetingId); if (!m) return;
+    const base = fileBase(m);
+    H.download(base + '.docx', Cx.minutesDocx(forDoc(m), st()), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    const req = { schema: 'cx-outlook-draft/1', created: new Date().toISOString(), subject: `Minutes: ${m.title} — ${Cx.parseYmd(m.date).toLocaleDateString('en-GB')}`,
+      to: (m.attendees || []).filter(a => !isMe(a)), body: summary(m), attachment: base + '.docx' };
+    setTimeout(() => H.download(base + '.cxdraft.json', JSON.stringify(req, null, 1), 'application/json'), 600);
+    H.toast?.('Word file saved. The Cx tracker opens an Outlook draft within a few seconds.');
+  }
+  async function shareMinutes() {
+    const m = meetingOf(ui.meetingId); if (!m) return;
+    const file = new File([Cx.minutesDocx(forDoc(m), st())], fileBase(m) + '.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: `Minutes: ${m.title}`, text: summary(m) }); return; } } catch (e) { if (e.name === 'AbortError') return; }
+    exportWord();
+  }
+
+  function vMinutes() {
+    const m = ui.meetingId && meetingOf(ui.meetingId);
+    if (!m) {
+      const d = today(), cal = W().calendar.filter(e => e.date >= Cx.addDays(d, -1) && e.date <= Cx.addDays(d, 1)).sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+      const list = W().meetings.slice().sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start));
+      return `<section class="card wk">
+        <h2>Minutes</h2>
+        <h3>Start minutes</h3>
+        <div class="wk-cal">${cal.map(e => `<button onclick="Wk.newMeeting('${enc(e.date + '|' + e.start + '|' + e.subject)}')"><b>${esc(e.start)}${e.date !== d ? ' · ' + esc(fmtD(e.date)) : ''}</b> ${esc(e.subject)}<span>${e.online ? 'Teams' : esc(e.location)}${e.attendees.length ? ' · ' + e.attendees.length + ' attendees' : ''}</span></button>`).join('')}
+          <button class="ghost2" onclick="Wk.newMeeting()"><b>＋ New meeting</b><span>Not in the calendar (site meeting, call)</span></button></div>
+        ${!cal.length ? `<p class="small muted">${H.device === 'pc' ? 'Load the logs folder (Review time) to see today\'s Outlook meetings here.' : 'Meetings from your Outlook calendar arrive with the plan file from the PC.'}</p>` : ''}
+      </section>
+      <section class="card wk"><h2>Meetings</h2>
+        ${list.map(x => { const acts = x.sections.flatMap(s => s.items).filter(i => i.tag === 'action'), open = acts.filter(i => itemStatus(i) === 'Open').length;
+          return `<div class="wk-row link-row" onclick="Wk.openMeeting('${x.id}')"><b>${esc(fmtD(x.date))}</b><span class="wk-text">${esc(x.title)}</span><span class="wk-meta">${open ? `<span class="chip amber">${open} open action${open > 1 ? 's' : ''}</span>` : ''}<span class="chip ${x.status === 'issued' ? 'green' : 'grey'}">${x.status === 'issued' ? 'Issued' : 'Draft'}</span></span></div>`; }).join('') || '<p class="muted small">No minutes yet.</p>'}
+      </section>`;
+    }
+    const att = (m.attendees || []).join('\n');
+    return `<section class="card wk mt">
+      <div class="wk-head"><button class="link" onclick="Wk.closeMeeting()">◀ All meetings</button><span class="chip ${m.status === 'issued' ? 'green' : 'grey'}">${m.status === 'issued' ? 'Issued ' + new Date(m.issuedAt).toLocaleDateString('en-GB') : 'Draft'}</span></div>
+      <input class="mt-title" value="${esc(m.title)}" onchange="Wk.mtSet('title', this.value)">
+      <div class="mt-meta">
+        <label>Date <input type="date" value="${esc(m.date)}" onchange="Wk.mtSet('date', this.value)"></label>
+        <label>Start <input type="time" value="${esc(m.start)}" onchange="Wk.mtSet('start', this.value)"></label>
+        <label>End <input type="time" value="${esc(m.end)}" onchange="Wk.mtSet('end', this.value)"></label>
+        <label>Location <input value="${esc(m.location || (m.online ? 'Microsoft Teams' : ''))}" onchange="Wk.mtSet('location', this.value)"></label>
+        <label>Project <select onchange="Wk.mtSet('project', this.value)">${projOpts(m.project)}</select></label>
+      </div>
+      <details ${att ? '' : 'open'}><summary><b>Attendees</b> <span class="muted small">(${(m.attendees || []).length})</span></summary>
+        <textarea rows="4" placeholder="One per line" onchange="Wk.mtSet('attendees', this.value)">${esc(att)}</textarea></details>
+      <p class="small muted">Type and press Enter — each point is time-stamped. Start with <b>D:</b> for a decision or <b>A:</b> for an action; end an action with <b>@Name</b> for someone else (no name = yours, goes to your To-do). B/F = brought forward from the last meeting in this series.</p>
+    </section>
+    ${m.sections.map((s, si) => `<section class="card wk sec">
+      <h3 class="sec-h">${si + 1}. ${esc(s.name)}</h3>
+      ${s.items.map((it, ii) => `<div class="mi ${it.tag}">
+        <span class="mi-t">${esc(it.t)}</span>
+        <select class="mi-tag" onchange="Wk.itemSet(${si}, ${ii}, 'tag', this.value)">${[['info', 'Info'], ['decision', 'Decision'], ['action', 'Action']].map(([v, l]) => `<option value="${v}"${it.tag === v ? ' selected' : ''}>${l}</option>`).join('')}</select>
+        <input class="mi-text" value="${esc(it.text)}" onchange="Wk.itemSet(${si}, ${ii}, 'text', this.value)">
+        ${it.tag === 'action' ? `<span class="mi-act">
+          <input class="mi-own" list="wkAtt" value="${esc(it.owner || 'Me')}" title="By whom" onchange="Wk.itemSet(${si}, ${ii}, 'owner', this.value)">
+          <input type="date" value="${esc(it.due || '')}" title="Due" onchange="Wk.itemSet(${si}, ${ii}, 'due', this.value)">
+          ${isMe(it.owner) ? `<select title="Priority" onchange="Wk.itemSet(${si}, ${ii}, 'pri', this.value)">${Object.entries(PRI).map(([k, [l]]) => `<option value="${k}"${(it.pri || 'N') === k ? ' selected' : ''}>${l}</option>`).join('')}</select>` : ''}
+          ${itemStatus(it) ? `<span class="chip ${itemStatus(it) === 'Open' ? 'amber' : 'green'}">${itemStatus(it)}</span>` : ''}</span>` : ''}
+        <button class="link" onclick="Wk.itemDel(${si}, ${ii})">✕</button>
+      </div>`).join('')}
+      <input id="wkI${si}" class="mi-add" placeholder="Add to ${esc(s.name)}…" onkeydown="if(event.key==='Enter')Wk.addItem(${si})">
+    </section>`).join('')}
+    <datalist id="wkAtt"><option value="Me">${(m.attendees || []).map(a => `<option value="${esc(a)}">`).join('')}${parties().map(p => `<option value="${esc(p)}">`).join('')}</datalist>
+    <section class="card wk"><div class="btns-row">
+      <button onclick="Wk.exportWord()">Export Word</button>
+      ${H.device === 'pc' ? '<button class="primary" onclick="Wk.outlookDraft()">Create Outlook draft</button>' : '<button class="primary" onclick="Wk.shareMinutes()">Share (Outlook app)</button>'}
+      ${m.status === 'issued' ? '<button onclick="Wk.setIssued(false)">Reopen as draft</button>' : '<button onclick="Wk.setIssued(true)">Mark as issued</button>'}
+      <span class="grow"></span><button class="danger" onclick="Wk.delMeeting()">Delete minutes</button></div></section>`;
+  }
+  function vSettings() {
+    return `<label>Minutes sections (one per line, in order)<textarea rows="10" onchange="Wk.setSections(this.value)">${esc(sections().join('\n'))}</textarea></label>`;
+  }
+  function setSections(v) { const l = v.split('\n').map(s => s.trim()).filter(Boolean); if (l.length) { st().minuteSections = l; H.save(); } }
+  function go(v) { H.go(v); }
+  function init(host) { H = host; W(); }
+
+  return { init, W, vTodo, vMinutes, dashCard, dueCount, vSettings, setSections, addTodo, todoSet, todoCycle, todoEdit, todoDel, addResp, respSet, respChased, respEdit, respDel,
+    newMeeting, openMeeting, closeMeeting, mtSet, addItem, itemSet, itemDel, setIssued, delMeeting, exportWord, outlookDraft, shareMinutes, go, ui };
+})();
+
+</script>
+<script>
 /* Cx Site — Android companion (installable web app). Works offline; data stays on the phone until you send it. */
 const Site = (() => {
   'use strict';
@@ -714,7 +1117,7 @@ const Site = (() => {
         projectStart: d.projectStart, acxmsName: d.acxmsName, alertLevels: d.alertLevels, gps: true, quick: QUICK,
         device: Math.min(screen.width, screen.height) >= 600 ? 'Tablet' : 'Phone', remindHours: 2 },
       scope: clone(CxDefaults.scope), plan: { phases: {}, phaseStart: {}, events: [], status: {}, siteDays: {} },
-      packAt: null, mtd: null, entries: [], running: null, phoneStatus: {}, phoneEvents: [], phoneSiteDays: {}, deleted: [], lastSent: null,
+      packAt: null, mtd: null, work: { todos: [], responses: [], meetings: [], calendar: [], deleted: [] }, entries: [], running: null, phoneStatus: {}, phoneEvents: [], phoneSiteDays: {}, deleted: [], lastSent: null,
     };
   }
   let S;
@@ -908,6 +1311,7 @@ const Site = (() => {
   }
 
   // ---------- send / import ----------
+  const workUnsent = () => { const w = Wk.W(), t = S.workSentAt || 0; return [...w.todos, ...w.responses, ...w.meetings].filter(x => (x.updated || 0) > t).length; };
   const unsent = () => S.entries.filter(e => !e.sentAt || (e.updated || 0) > e.sentAt);
   const pendingTicks = () => Object.entries(S.phoneStatus).filter(([, v]) => !v.sentAt || v.at > v.sentAt);
   async function sendToPc() {
@@ -920,6 +1324,8 @@ const Site = (() => {
       siteDays: Object.keys(S.phoneSiteDays),
       planStatus: Object.fromEntries(Object.entries(S.phoneStatus).map(([k, v]) => [k, { done: !!v.done, na: !!v.na, note: v.note || '', at: v.at, source: 'site' }])),
       events: S.phoneEvents,
+      work: (() => { const w = Wk.W(), cut = Date.now() - 60 * 864e5, keep = x => x.status === 'open' || (x.updated || 0) > cut;
+        return { todos: w.todos.filter(keep), responses: w.responses.filter(keep), meetings: w.meetings.filter(m => (m.updated || 0) > cut), deleted: w.deleted.filter(d => d.at > cut) }; })(),
     };
     const name = `CxSite-${today()}-${nowHM().replace(':', '')}.json`;
     const blob = new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' });
@@ -929,7 +1335,7 @@ const Site = (() => {
       if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name, text: 'Cx site time for the PC timesheet' }); sent = true; }
     } catch (e) { if (e.name === 'AbortError') return; }
     if (!sent) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 500); sent = true; }
-    S.entries.forEach(e => e.sentAt = now); Object.values(S.phoneStatus).forEach(v => v.sentAt = v.at); S.lastSent = now; save(); render();
+    S.entries.forEach(e => e.sentAt = now); S.workSentAt = now; Object.values(S.phoneStatus).forEach(v => v.sentAt = v.at); S.lastSent = now; save(); render();
     toast('Sent. On the PC: Timesheet entries → Import.');
   }
   function importPack() {
@@ -940,7 +1346,7 @@ const Site = (() => {
         if (o.schema === 'cx-site-backup/1') { if (confirm('Restore this phone backup? It replaces everything on this phone.')) { S = { ...fresh(), ...o.data }; save(); render(); toast('Restored.'); } return; }
         if (o.schema !== 'cx-phone-pack/1') return alert('This is not a "Send to phone" file from the PC Timesheet & Planner.');
         S.settings = { ...st(), ...o.settings, gps: st().gps, quick: st().quick, device: st().device, remindHours: st().remindHours };
-        S.scope = o.scope; S.plan = o.plan; S.mtd = o.monthToDate || null; S.packAt = Date.parse(o.exported) || Date.now();
+        S.scope = o.scope; S.plan = o.plan; S.mtd = o.monthToDate || null; if (o.work) S.work = Cx.mergeWork(Wk.W(), o.work); S.packAt = Date.parse(o.exported) || Date.now();
         // phone ticks / events now reflected on the PC are dropped from the phone's pending list
         const exp = Date.parse(o.exported) || 0;
         for (const [k, v] of Object.entries(S.phoneStatus)) if (v.sentAt && Date.parse(v.sentAt) <= exp && v.at === v.sentAt) delete S.phoneStatus[k];
@@ -996,7 +1402,7 @@ const Site = (() => {
     const due = Cx.tasksForRange(P, S.scope, d, d, st()).sort((a, b) => siteFirst(a) - siteFirst(b)), od = Cx.openOverdue(P, S.scope, d, st());
     const soon = Cx.tasksForRange(P, S.scope, Cx.addDays(d, 1), Cx.addDays(d, 7), st()).filter(t => t.event && !t.status);
     const onsite = !!P.siteDays[d];
-    return `
+    return `${Wk.dashCard()}
     <div class="card"><div class="caprow"><b>${esc(fmtDay(d))}</b>
       <label class="chk"><input type="checkbox" ${onsite ? 'checked' : ''} onchange="Site.siteDay(this.checked)"> On site</label></div>
       ${!S.packAt ? `<p class="small warn">No plan from the PC yet, so there are no tasks to show. On the PC use <b>Planner → Send to phone</b>, then import it under <b>Send</b>.</p>` : `<p class="muted small">Plan from PC: ${esc(new Date(S.packAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' }))}</p>`}
@@ -1024,7 +1430,7 @@ const Site = (() => {
     const u = unsent(), uh = u.reduce((a, e) => a + (Number(e.hours) || 0), 0), pt = pendingTicks();
     return `
     <div class="card"><h2>Send site time to the PC</h2>
-      <p>${u.length} new/changed entr${u.length === 1 ? 'y' : 'ies'} (${Cx.fmtH(uh)} h) · ${pt.length} planner tick(s) · ${S.phoneEvents.length} event(s)${S.deleted.length ? ` · ${S.deleted.length} deletion(s)` : ''}</p>
+      <p>${u.length} new/changed entr${u.length === 1 ? 'y' : 'ies'} (${Cx.fmtH(uh)} h) · ${pt.length} planner tick(s) · ${S.phoneEvents.length} event(s) · ${workUnsent()} to-do / minutes change(s)${S.deleted.length ? ` · ${S.deleted.length} deletion(s)` : ''}</p>
       <button class="primary big" onclick="Site.sendToPc()">Send to PC</button>
       <p class="muted small">Shares a file: pick Outlook (email it to yourself) or OneDrive. On the PC open <b>Timesheet entries → Import</b> and pick the file. Sending the same entries twice is safe — they update, not duplicate. ${S.lastSent ? 'Last sent ' + esc(new Date(S.lastSent).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })) + '.' : ''}</p>
     </div>
@@ -1043,26 +1449,31 @@ const Site = (() => {
       ${window.Notification && Notification.permission === 'default' ? '<div class="btns"><button onclick="Site.askNotify()">Allow reminder notifications</button></div>' : ''}
       <h3>Activity buttons</h3>
       ${st().quick.map((q, i) => `<div class="row2"><input value="${esc(q.label)}" onchange="Site.quickSet(${i}, 'label', this.value)"><select onchange="Site.quickSet(${i}, 'code', this.value)">${codeOpts(q.code)}</select></div>`).join('')}
+      <h3>Minutes sections</h3>${Wk.vSettings()}
       <div class="btns"><button onclick="Site.backup()">Back up phone data</button><span class="grow"></span></div>
     </div>
     <p class="muted small center">Cx Site · data stays on this phone until you send it.</p>`;
   }
   function siteDay(on) { const d = today(); if (on) S.phoneSiteDays[d] = true; else { delete S.phoneSiteDays[d]; if (S.plan.siteDays[d]) toast('Marked on site by the PC plan.'); } save(); render(); }
 
-  const TABS = [['now', 'Timer', '⏱'], ['today', 'Today', '✓'], ['log', 'Log', '☰'], ['send', 'Send', '⇄']];
+  const TABS = [['now', 'Timer', '⏱'], ['today', 'Today', '✓'], ['todo', 'To-do', '☑'], ['minutes', 'Minutes', '📝'], ['log', 'Log', '☰'], ['send', 'Send', '⇄']];
   function go(v) { view = v; render(); window.scrollTo(0, 0); }
   function render() {
     const P = planView(), d = today();
     const open = Cx.tasksForRange(P, S.scope, d, d, st()).filter(t => !t.status).length + Cx.openOverdue(P, S.scope, d, st()).length;
-    $('#tabs').innerHTML = TABS.map(([k, l, i]) => `<button class="${view === k ? 'on' : ''}" onclick="Site.go('${k}')"><span class="ic">${i}</span>${l}${k === 'today' && open ? `<i class="badge">${open}</i>` : ''}${k === 'send' && unsent().length ? `<i class="badge amber">${unsent().length}</i>` : ''}</button>`).join('');
-    $('#title').textContent = { now: (S.running ? 'On the clock' : 'Cx Site') + (st().device === 'Tablet' ? ' · Tablet' : ''), today: 'Today\'s plan', log: 'Site log', send: 'Send & settings' }[view];
+    $('#tabs').innerHTML = TABS.map(([k, l, i]) => `<button class="${view === k ? 'on' : ''}" onclick="Site.go('${k}')"><span class="ic">${i}</span>${l}${k === 'today' && open ? `<i class="badge">${open}</i>` : ''}${k === 'todo' && Wk.dueCount() ? `<i class="badge">${Wk.dueCount()}</i>` : ''}${k === 'send' && (unsent().length + workUnsent()) ? `<i class="badge amber">${unsent().length + workUnsent()}</i>` : ''}</button>`).join('');
+    $('#title').textContent = { now: (S.running ? 'On the clock' : 'Cx Site') + (st().device === 'Tablet' ? ' · Tablet' : ''), today: 'Today\'s plan', todo: 'To-do & Response by', minutes: 'Minutes', log: 'Site log', send: 'Send & settings' }[view];
     const wide = window.innerWidth >= 820;
     document.body.classList.toggle('wide', wide);
-    $('#main').innerHTML = view === 'now' && wide ? `<div class="cols"><div>${vNow()}</div><div>${vToday()}</div></div>` : { now: vNow, today: vToday, log: vLog, send: vSend }[view]();
+    $('#main').innerHTML = view === 'now' && wide ? `<div class="cols"><div>${vNow()}</div><div>${vToday()}</div></div>` : { now: vNow, today: vToday, todo: Wk.vTodo, minutes: Wk.vMinutes, log: vLog, send: vSend }[view]();
     clearInterval(timerHandle);
     if (S.running) timerHandle = setInterval(() => { const c = $('#clock'); if (c && S.running) c.textContent = dur(Date.now() - S.running.startMs); checkReminder(); }, 15000);
     setTimeout(checkReminder, 400);
   }
+  Wk.init({
+    S: () => S, save, render, st: () => S.settings, go, device: st().device === 'Phone' ? 'phone' : 'tablet', toast,
+    download: (name, data, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => a.remove(), 500); },
+  });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
   let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(render, 250); });
   document.addEventListener('DOMContentLoaded', () => {
