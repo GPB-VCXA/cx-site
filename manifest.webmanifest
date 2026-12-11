@@ -4,7 +4,7 @@
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "orientation": "portrait",
+ "orientation": "any",
  "background_color": "#f2f4f7",
  "theme_color": "#1f3a5f",
  "description": "Site time, daily inspections and Cx planner on the phone",
